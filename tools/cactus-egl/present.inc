@@ -38,14 +38,28 @@ for(int i=0;i<2;i++){
  glBindBuffer(ssbo,buffers[i]);glBufferData(ssbo,i?out:in,0,i?0x88e1:0x88e0);
  glBindBufferBase(ssbo,i,buffers[i]);
 }
+#ifdef REDFIN_HYBRIS
+extern void *next_pixels(void);
+extern void accept_pixels(const void *);
+void *pixels;
+while((pixels=next_pixels())){
+ const int bytes=out/8;
+#else
 void *pixels=mmap(0,out,3,1,3,0);if(pixels==(void*)-1||glGetError())_exit(10);
 char request;
-while(read(0,&request,1)==1 && request=='F'){
- glBindBuffer(ssbo,buffers[0]);glBufferSubData(ssbo,0,in,pixels);
+while(read(0,&request,1)==1 && (request=='F'||request=='H')){
+ const int bytes=request=='H'?out/8:out;
+#endif
+ glBindBuffer(ssbo,buffers[0]);glBufferSubData(ssbo,0,bytes,pixels);
  // One invocation per BGRA pixel. Make shader writes visible to glMapBufferRange.
- glDispatchCompute(in/(4*64),1,1);glMemoryBarrier(0x200);
- glBindBuffer(ssbo,buffers[1]);void *mapped=glMapBufferRange(ssbo,0,out,1);
+ glDispatchCompute(bytes/(4*64),1,1);glMemoryBarrier(0x200);
+ glBindBuffer(ssbo,buffers[1]);void *mapped=glMapBufferRange(ssbo,0,bytes,1);
  if(!mapped)_exit(11);
- memcpy(pixels,mapped,out);
+#ifdef REDFIN_HYBRIS
+ accept_pixels(mapped);
+ if(!glUnmapBuffer(ssbo)||glGetError())_exit(12);
+#else
+ memcpy(pixels,mapped,bytes);
  if(!glUnmapBuffer(ssbo)||glGetError()||write(1,"P",1)!=1)_exit(12);
+#endif
 }

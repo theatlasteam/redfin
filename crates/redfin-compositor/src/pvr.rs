@@ -1,5 +1,5 @@
-//! Optional Cactus final-stage compositor. Android EGL cannot be loaded into
-//! glibc WebKit; the Bionic process receives a private anonymous frame on fd 3.
+//! Optional Cactus final-stage compositor. Isolate the Android EGL driver in
+//! a Bionic process sharing a private anonymous frame on fd 3.
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
@@ -11,9 +11,49 @@ const SIZE: usize = ROW * 1440;
 
 pub struct Worker {
     child: Child,
-    frame: File,
+    frame: SharedFrame,
     first: bool,
     slow: u8,
+    hybrid: bool,
+}
+
+struct SharedFrame(std::ptr::NonNull<u8>);
+// SAFETY: Only the presentation thread owns this mapping. The child has
+// exclusive access between sending a command and reading its acknowledgement.
+unsafe impl Send for SharedFrame {}
+
+impl SharedFrame {
+    fn map(file: &File) -> io::Result<Self> {
+        // SAFETY: the memfd was sized to SIZE and is never truncated.
+        let p = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                SIZE,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                file.as_raw_fd(),
+                0,
+            )
+        };
+        if p == libc::MAP_FAILED {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self(
+            std::ptr::NonNull::new(p.cast())
+                .ok_or_else(|| io::Error::other("null frame mapping"))?,
+        ))
+    }
+    fn pixels(&mut self) -> &mut [u8] {
+        // SAFETY: bounded by the mapping, borrowed only while the child is idle.
+        unsafe { std::slice::from_raw_parts_mut(self.0.as_ptr(), SIZE) }
+    }
+}
+impl Drop for SharedFrame {
+    fn drop(&mut self) {
+        unsafe {
+            libc::munmap(self.0.as_ptr().cast(), SIZE);
+        }
+    }
 }
 
 impl Worker {
@@ -51,19 +91,39 @@ impl Worker {
                 Ok(())
             });
         }
+        let mapping = SharedFrame::map(&frame)?;
         Ok(Self {
             child: cmd.spawn()?,
-            frame,
+            frame: mapping,
             first: true,
             slow: 0,
+            hybrid: std::env::var_os("REDFIN_PVR_HYBRID").as_deref()
+                == Some(std::ffi::OsStr::new("1")),
         })
     }
 
     pub fn present(&mut self, src: &[u8], dst: &mut [u8], stride: usize) -> io::Result<()> {
-        use std::os::unix::fs::FileExt;
         let start = std::time::Instant::now();
-        self.frame.write_all_at(&src[..SIZE], 0)?;
-        self.child.stdin.as_mut().unwrap().write_all(b"F")?;
+        let rows = if self.hybrid { 180 } else { 1440 };
+        self.frame.pixels()[..rows * ROW].copy_from_slice(&src[..rows * ROW]);
+        self.child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(if self.hybrid { b"H" } else { b"F" })?;
+        if self.hybrid {
+            crate::blit_argb_to_fb(
+                &mut dst[rows * stride..],
+                720,
+                1260,
+                stride as u32,
+                crate::PixelFormat::Rgba8888,
+                &src[rows * ROW..],
+                720,
+                1260,
+                ROW as u32,
+            );
+        }
         let stdout = self.child.stdout.as_mut().unwrap();
         let mut wait = libc::pollfd {
             fd: stdout.as_raw_fd(),
@@ -79,12 +139,12 @@ impl Worker {
         if ack != *b"P" {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        for (i, line) in dst.chunks_exact_mut(stride).take(1440).enumerate() {
-            self.frame
-                .read_exact_at(&mut line[..ROW], (i * ROW) as u64)?;
+        let output = &self.frame.pixels()[..rows * ROW];
+        for (line, pixels) in dst.chunks_exact_mut(stride).zip(output.chunks_exact(ROW)) {
+            line[..ROW].copy_from_slice(pixels);
         }
         if self.first {
-            for i in [0, 719, 720 * 721 + 233, 720 * 1440 - 1] {
+            for i in [0, 719, 720 * rows - 1, 720 * 721 + 233, 720 * 1440 - 1] {
                 let p = i * 4;
                 let q = i / 720 * stride + i % 720 * 4;
                 if dst[q..q + 3] != [src[p + 2], src[p + 1], src[p]] {
@@ -92,13 +152,16 @@ impl Worker {
                 }
             }
             eprintln!(
-                "[redfin] PowerVR verified WebKit frame (720x1440) in {:?}",
+                "[redfin] PowerVR verified WebKit frame (720x1440, {rows} GPU rows) in {:?}",
                 start.elapsed()
             );
             self.first = false;
         } else if start.elapsed().as_millis() > 33 {
             self.slow = self.slow.saturating_add(1);
-            if self.slow == 3 && std::env::var_os("REDFIN_PVR_FORCE").as_deref() != Some(std::ffi::OsStr::new("1")) {
+            if self.slow == 3
+                && std::env::var_os("REDFIN_PVR_FORCE").as_deref()
+                    != Some(std::ffi::OsStr::new("1"))
+            {
                 eprintln!(
                     "[redfin] PowerVR readback exceeded 33 ms three times; last frame {:?}",
                     start.elapsed()

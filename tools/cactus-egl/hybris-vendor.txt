@@ -1,0 +1,17 @@
+libdpframework.so
+libdrm.so
+libged.so
+libgpud.so
+libgralloc_extra.so
+libion_mtk.so
+libion_ulit.so
+libladder.so
+libpq_prot.so
+vendor.mediatek.hardware.gpu@1.0.so
+vendor.mediatek.hardware.mms@1.0.so
+vendor.mediatek.hardware.mms@1.1.so
+vendor.mediatek.hardware.mms@1.2.so
+vendor.mediatek.hardware.mms@1.3.so
+vendor.mediatek.hardware.mms@1.4.so
+vendor.mediatek.hardware.mms@1.5.so
+vendor.mediatek.hardware.pq@2.0.so

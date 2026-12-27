@@ -32,6 +32,8 @@ use crate::wpe_ffi::{
 };
 #[path="browser.rs"]
 mod browser;
+#[path="presenter.rs"]
+mod presenter;
 
 const WEB_VIEW_ACTIVITY_FLAGS: u32 = WPE_VIEW_ACTIVITY_STATE_VISIBLE
     | WPE_VIEW_ACTIVITY_STATE_FOCUSED
@@ -80,6 +82,18 @@ const WPE_KEY_SPACE: u32 = 0x0020;
 
 /// Write a key diagnostic line to both stdout (captured in `/run/redfin/logs/org.redfin.runtime.log`)
 /// and stderr (serial/console log).
+/// Experimental Android EGL/DMA-BUF WebKit path; CPU Skia over wl_shm is the default.
+fn wpe_ion_enabled() -> bool {
+    std::env::var_os("REDFIN_WPE_ION").as_deref() == Some(std::ffi::OsStr::new("1"))
+}
+
+/// GPU Skia painting via the Android EGL bridge. When `REDFIN_WPE_ION` is
+/// also set, frames are rendered directly into the ION dmabuf pool; otherwise
+/// they use the standard WPE SHM export path.
+fn wpe_gpu_enabled() -> bool {
+    wpe_ion_enabled() || std::env::var_os("REDFIN_WPE_GPU").as_deref() == Some(std::ffi::OsStr::new("1"))
+}
+
 fn log_both(msg: &str) {
     println!("{msg}");
     eprintln!("{msg}");
@@ -157,7 +171,8 @@ pub unsafe fn configure_environment(board: &BoardConfig) {
 
     // SAFETY: Caller guarantees single-threaded execution.
     unsafe {
-        set_env_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1");
+        let gpu = wpe_gpu_enabled();
+        set_env_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING", if gpu { "0" } else { "1" });
         set_env_var("WEBKIT_SKIA_CPU_PAINTING_THREADS", paint_threads);
         set_env_var("WEBKIT_INSPECTOR_HTTP_SERVER", &inspector_addr);
         set_env_var("XDG_CACHE_HOME", "/data/redfin/cache");
@@ -168,7 +183,11 @@ pub unsafe fn configure_environment(board: &BoardConfig) {
         }
         set_env_var("XDG_RUNTIME_DIR", XDG_RUNTIME_SUBDIR);
         set_env_var("GSETTINGS_BACKEND", "memory");
-        set_env_var("LIBGL_ALWAYS_SOFTWARE", "1");
+        if gpu {
+            std::env::remove_var("LIBGL_ALWAYS_SOFTWARE");
+        } else {
+            set_env_var("LIBGL_ALWAYS_SOFTWARE", "1");
+        }
     }
 
     for dir in [
@@ -447,6 +466,7 @@ struct SharedInputQueue {
 
 /// Callback state owned for the lifetime of the GLib main loop.
 struct WpeRuntimeState {
+    presenter: Option<presenter::Presenter>,
     edge_start: Option<(i32,i32,i32)>,
     browser: browser::Browser,
     libs: Arc<WpeLibs>,
@@ -502,7 +522,9 @@ impl WpeRuntimeState {
             // SAFETY: Valid between `wl_shm_buffer_begin_access` and `wl_shm_buffer_end_access`.
             let pixels = unsafe { std::slice::from_raw_parts(data_ptr, byte_len) };
             let pixels = self.browser.compose(pixels,width as usize,height as usize,stride as usize);
-            if let Some(comp) = self.compositor.as_mut() {
+            if let Some(p) = self.presenter.as_mut() {
+                p.submit(pixels,width as u32,height as u32,stride as u32);
+            } else if let Some(comp) = self.compositor.as_mut() {
                 if let Err(err) =
                     comp.present_argb8888(pixels, width as u32, height as u32, stride as u32)
                 {
@@ -825,6 +847,9 @@ unsafe extern "C" fn on_web_process_terminated(
         log_both(&format!(
             "[redfin-runtime] error: web-process-terminated: {label} ({reason})"
         ));
+        // Let init restart the runtime with a fresh WebKit web process instead
+        // of leaving a live but permanently frozen UI on screen.
+        std::process::exit(1);
     }));
 }
 
@@ -970,7 +995,7 @@ pub fn run_wpe(
     height: u32,
     stop_signal: &'static AtomicBool,
 ) -> (Result<(), WpeError>, Option<Box<dyn DisplayBackend>>) {
-    let (libs_raw, missing_opt) = match WpeLibs::load() {
+    let (mut libs_raw, missing_opt) = match WpeLibs::load() {
         Ok(ok) => ok,
         Err(err) => return (Err(err), compositor),
     };
@@ -981,6 +1006,11 @@ pub fn run_wpe(
         );
     }
 
+    if wpe_ion_enabled()
+        && let Err(err) = libs_raw.enable_pool()
+    {
+        return (Err(err), compositor);
+    }
     if let Err(err) = libs_raw.init_shm_backend() {
         return (Err(err), compositor);
     }
@@ -1018,6 +1048,7 @@ pub fn run_wpe(
 
     // Box-pin `WpeRuntimeState` so its address stays stable across C callbacks and `g_idle_add`.
     let mut state = Box::new(WpeRuntimeState {
+        presenter: None,
         edge_start: None,
         browser: browser::Browser::new(logical_w,logical_h,scale as u32),
         libs: Arc::clone(&libs),
@@ -1053,14 +1084,16 @@ pub fn run_wpe(
     eprintln!(
         "[redfin-runtime] step: wpe_view_backend_exportable_fdo_create({logical_w}, {logical_h})..."
     );
-    let exportable = unsafe {
+    let exportable = if let Some(create)=libs.pool_create {
+        unsafe {create(state_ptr.cast(),logical_w,logical_h,scale as u32,browser::shell_dma)}
+    } else {unsafe {
         (libs.wpe_view_backend_exportable_fdo_create)(
             &client,
             state_ptr.cast(),
             logical_w,
             logical_h,
         )
-    };
+    }};
     eprintln!(
         "[redfin-runtime] step: wpe_view_backend_exportable_fdo_create -> {:?} ({}ms)",
         exportable,
@@ -1201,6 +1234,9 @@ pub fn run_wpe(
         return (Err(WpeError::MainLoopNull), state.compositor.take());
     }
     state.main_loop = main_loop;
+    if board.codename == "cactus" {
+        state.presenter = state.compositor.take().map(|c|presenter::Presenter::start(c,libs.pool_create.is_some()));
+    }
 
     eprintln!("[redfin-runtime] step: spawn_input_bridge...");
     let stop_input = Arc::new(AtomicBool::new(false));
@@ -1230,6 +1266,7 @@ pub fn run_wpe(
     // Orderly teardown: stop input thread before dropping `state`.
     stop_input.store(true, Ordering::Relaxed);
     let _ = input_handle.join();
+    if let Some(p)=state.presenter.take(){state.compositor=p.stop();}
     browser::destroy(&mut state);
 
     unsafe {

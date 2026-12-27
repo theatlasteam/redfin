@@ -5,7 +5,9 @@
 //! - Uses `finfo.line_length` for stride and pan offsets (e.g. `720` width, `736` stride)
 //! - Requests double buffering only when `yres_virtual < 2 * yres`; clamps to max 3 buffers
 //! - Always issues `FBIOPAN_DISPLAY` even for single-buffered / `yoffset == 0` frames
-//! - Issues best-effort `FBIO_WAITFORVSYNC` and unmaps cleanly on `Drop`
+//! - Waits for vsync *after* pan on two-page/generic drivers, and uses MediaTek
+//!   `/dev/mtk_disp_mgr` `DISP_IOCTL_WAIT_FOR_VSYNC` where `FBIO_WAITFORVSYNC` is absent
+//! - Falls back to best-effort `FBIO_WAITFORVSYNC` and unmaps cleanly on `Drop`
 
 use std::fs::{File, OpenOptions};
 use std::os::unix::io::AsRawFd;
@@ -134,6 +136,42 @@ pub struct FbdevBackend {
     page: u32,
     single_fb_bytes: usize,
     vsync_supported: bool,
+    is_mtkfb: bool,
+    disp_mgr: Option<File>,
+}
+
+/// `struct disp_session_vsync_config` from MediaTek `video/include/disp_session.h`.
+/// C layout: u32 session_id, u32 vsync_cnt, u64 vsync_ts (8-byte aligned), i32 lcm_fps,
+/// plus 4 bytes of tail padding => 24 bytes on both armv7 and aarch64.
+#[repr(C)]
+#[derive(Default)]
+struct MtkVsync {
+    session_id: u32,
+    vsync_cnt: u32,
+    vsync_ts: u64,
+    lcm_fps: i32,
+    _pad: u32,
+}
+/// `DISP_IOW(213, struct disp_session_vsync_config)` from `disp_session.h`.
+const DISP_IOCTL_WAIT_FOR_VSYNC: u32 =
+    (1 << 30) | ((core::mem::size_of::<MtkVsync>() as u32) << 16) | (('O' as u32) << 8) | 213;
+/// `MAKE_DISP_SESSION(DISP_SESSION_PRIMARY, 0)`.
+const MTK_PRIMARY_SESSION: u32 = 0x10000;
+
+fn fix_id_is_mtkfb(finfo: &FbFixScreeninfo) -> bool {
+    let len = finfo
+        .id
+        .iter()
+        .position(|&b| b == 0)
+        .unwrap_or(finfo.id.len());
+    &finfo.id[..len] == b"mtkfb"
+}
+
+fn initial_page(vinfo: &FbVarScreeninfo, num_buffers: u32) -> u32 {
+    if vinfo.yres == 0 || num_buffers == 0 {
+        return 0;
+    }
+    (vinfo.yoffset / vinfo.yres).min(num_buffers - 1)
 }
 
 // SAFETY: `FbdevBackend` uniquely owns both the open framebuffer `File` and the
@@ -337,6 +375,9 @@ impl FbdevBackend {
             backend: "fbdev",
         };
 
+        let is_mtkfb = fix_id_is_mtkfb(&finfo);
+        let page = initial_page(&vinfo, num_buffers);
+
         Ok(Self {
             #[cfg(target_os = "linux")]
             pvr: crate::pvr::Worker::configured(),
@@ -346,9 +387,19 @@ impl FbdevBackend {
             vinfo,
             finfo,
             info,
-            page: 0,
+            page,
             single_fb_bytes,
             vsync_supported: true,
+            is_mtkfb,
+            disp_mgr: if is_mtkfb {
+                OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open("/dev/mtk_disp_mgr")
+                    .ok()
+            } else {
+                None
+            },
         })
     }
 
@@ -370,6 +421,43 @@ impl FbdevBackend {
             std::slice::from_raw_parts_mut(self.map_ptr.add(offset), self.single_fb_bytes)
         };
         Ok(slice)
+    }
+
+    fn wait_for_vsync_after_pan(&mut self) {
+        if self.is_mtkfb && self.disp_mgr.is_some() {
+            let mut v = MtkVsync {
+                session_id: MTK_PRIMARY_SESSION,
+                ..Default::default()
+            };
+            let ok = self.disp_mgr.as_ref().is_some_and(|mgr| {
+                // SAFETY: `mgr` is an open character device and `v` matches the
+                // kernel `struct disp_session_vsync_config` layout.
+                unsafe {
+                    libc::ioctl(
+                        mgr.as_raw_fd(),
+                        DISP_IOCTL_WAIT_FOR_VSYNC as _,
+                        &mut v,
+                    ) >= 0
+                }
+            });
+            if ok {
+                return;
+            }
+            self.disp_mgr = None;
+        }
+        if !self.vsync_supported {
+            return;
+        }
+        let fd = self.file.as_raw_fd();
+        let mut crtc: u32 = 0;
+        if unsafe { libc::ioctl(fd, FBIO_WAITFORVSYNC as _, &mut crtc) } < 0
+            && matches!(
+                std::io::Error::last_os_error().raw_os_error(),
+                Some(libc::EINVAL | libc::ENOTTY | libc::ENOSYS)
+            )
+        {
+            self.vsync_supported = false;
+        }
     }
 
     fn pan_display(&mut self, page: u32) -> Result<(), CompositorError> {
@@ -398,17 +486,14 @@ impl FbdevBackend {
             }
         }
 
-        // Best-effort vsync wait; latch unsupported drivers to avoid per-frame dmesg spam.
-        if self.vsync_supported {
-            let mut crtc: u32 = 0;
-            if unsafe { libc::ioctl(fd, FBIO_WAITFORVSYNC as _, &mut crtc) } < 0
-                && matches!(
-                    std::io::Error::last_os_error().raw_os_error(),
-                    Some(libc::EINVAL | libc::ENOTTY | libc::ENOSYS)
-                )
-            {
-                self.vsync_supported = false;
-            }
+        // Wait *after* pan so the new page has taken scanout before the old
+        // front buffer is overwritten. MediaTek mtkfb already serializes each
+        // pan through its vsync-token command queue and Cactus has three
+        // pages, so an extra wait there would halve the refresh rate and is
+        // only needed when falling back to two pages. Generic fbdev keeps the
+        // original post-pan FBIO_WAITFORVSYNC behavior.
+        if !self.is_mtkfb || self.info.num_buffers < MAX_FB_BUFFERS {
+            self.wait_for_vsync_after_pan();
         }
         Ok(())
     }
@@ -435,8 +520,9 @@ impl FbdevBackend {
         {
             let dst=self.backbuffer_mut(next_page)?;
             crate::blit::expand_2x(dst,dst_line_len as usize,data,stride_bytes as usize,width as usize,height as usize);
+            self.pan_display(next_page)?;
             self.page=next_page;
-            return self.pan_display(next_page);
+            return Ok(());
         }
 
         #[cfg(target_os = "linux")]
@@ -449,8 +535,9 @@ impl FbdevBackend {
             match worker.present(data,dst,dst_line_len as usize) {
                 Ok(()) => {
                     self.pvr=Some(worker);
+                    self.pan_display(next_page)?;
                     self.page=next_page;
-                    return self.pan_display(next_page);
+                    return Ok(());
                 }
                 Err(e)=>eprintln!("[redfin] PowerVR failed; using CPU for this and following frames: {e}"),
             }
@@ -482,8 +569,9 @@ impl FbdevBackend {
             );
         }
 
+        self.pan_display(next_page)?;
         self.page = next_page;
-        self.pan_display(next_page)
+        Ok(())
     }
 }
 
@@ -526,5 +614,39 @@ impl DisplayBackend for FbdevBackend {
             });
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mtk_vsync_ioctl_matches_kernel_abi() {
+        assert_eq!(core::mem::size_of::<MtkVsync>(), 24);
+        // _IOW('O', 213, struct disp_session_vsync_config) on asm-generic.
+        assert_eq!(DISP_IOCTL_WAIT_FOR_VSYNC, 0x4018_4fd5);
+        assert_eq!(MTK_PRIMARY_SESSION, 0x10000);
+    }
+
+    #[test]
+    fn initial_page_tracks_existing_pan_offset() {
+        let mut vinfo = FbVarScreeninfo::default();
+        vinfo.yres = 1440;
+        vinfo.yoffset = 2880;
+        assert_eq!(initial_page(&vinfo, 3), 2);
+        vinfo.yoffset = 1440;
+        assert_eq!(initial_page(&vinfo, 3), 1);
+        vinfo.yoffset = 9999;
+        assert_eq!(initial_page(&vinfo, 3), 2);
+    }
+
+    #[test]
+    fn mtkfb_id_detection() {
+        let mut finfo = FbFixScreeninfo::default();
+        finfo.id[..5].copy_from_slice(b"mtkfb");
+        assert!(fix_id_is_mtkfb(&finfo));
+        finfo.id[0] = b'x';
+        assert!(!fix_id_is_mtkfb(&finfo));
     }
 }

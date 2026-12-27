@@ -1,3 +1,9 @@
+#ifdef REDFIN_HYBRIS
+#define dlopen android_dlopen
+#define dlsym android_dlsym
+#define dlerror android_dlerror
+#define _start redfin_probe
+#endif
 extern void *dlopen(const char*,int),*dlsym(void*,const char*);
 extern char *dlerror(void);
 extern int dprintf(int,const char*,...);
@@ -30,6 +36,9 @@ FN(void,glReadPixels,(int,int,int,int,int,int,void*))
 unsigned char pixel[4]={0};glClearColor(1,0,1,1);glClear(0x4000);glReadPixels(0,0,1,1,0x1908,0x1401,pixel);
 dprintf(2,"renderer=%s pixel=%d,%d,%d\n",glGetString(0x1f01),pixel[0],pixel[1],pixel[2]);
 if(pixel[0]!=255||pixel[1]!=0||pixel[2]!=255)_exit(8);
+#ifdef REDFIN_HYBRIS
+#include "dmabuf.inc"
+#endif
 #ifdef REDFIN_PRESENT
 #include "present.inc"
 #endif

@@ -27,12 +27,17 @@ pub(super) struct Browser {
 }
 impl Browser {
     pub fn dispatch_home_swipe(&self, libs: &WpeLibs) {
-        if self.shell.is_null() { return; }
+        if self.shell.is_null() {
+            return;
+        }
         let js = c"window.dispatchEvent(new Event('redfin-home-swipe'))";
         let n = ptr::null_mut();
         // Called on the GLib thread while the shell view is owned by the runtime.
         unsafe {
-            if let Ok(eval) = libs._lib_webkit.get::<Eval>(b"webkit_web_view_evaluate_javascript\0") {
+            if let Ok(eval) = libs
+                ._lib_webkit
+                .get::<Eval>(b"webkit_web_view_evaluate_javascript\0")
+            {
                 eval(self.shell, js.as_ptr(), -1, n, n, n, n, n);
             }
         }
@@ -112,6 +117,56 @@ impl Browser {
 }
 
 // These signals and the export callback run only on the owning GLib thread.
+pub(super) unsafe extern "C" fn shell_dma(
+    data: Data,
+    pixels: *const u8,
+    w: u32,
+    h: u32,
+    pitch: u32,
+) {
+    // The adapter holds DMA_BUF_SYNC_READ until this callback returns.
+    let s = unsafe { &mut *data.cast::<WpeRuntimeState>() };
+    let src = unsafe { std::slice::from_raw_parts(pixels, h as usize * pitch as usize) };
+    let frame = s
+        .browser
+        .compose(src, w as usize, h as usize, pitch as usize);
+    if let Some(p) = &s.presenter {
+        p.submit(frame, w, h, pitch);
+    } else if let Some(c) = &mut s.compositor {
+        let _ = c.present_rgba8888(frame, w, h, pitch);
+    }
+    s.frame_count += 1;
+    if s.frame_count == 1 {
+        eprintln!("[display] WebKit ION {w}x{h} pitch={pitch}");
+    }
+}
+
+unsafe extern "C" fn page_dma(data: Data, pixels: *const u8, w: u32, h: u32, pitch: u32) {
+    let s = unsafe { &mut *data.cast::<WpeRuntimeState>() };
+    let b = &mut s.browser;
+    if !b.visible || w != b.width * b.scale || h as usize != b.rows() {
+        return;
+    }
+    let src = unsafe { std::slice::from_raw_parts(pixels, h as usize * pitch as usize) };
+    b.page.clear();
+    for row in src.chunks_exact(pitch as usize) {
+        b.page.extend_from_slice(&row[..w as usize * 4]);
+    }
+    if !b.ready {
+        eprintln!("[browser] WebKit ION {w}x{h}");
+    }
+    b.ready = true;
+    b.overlay();
+    if !b.frame.is_empty()
+        && let Some(p) = &s.presenter
+    {
+        p.submit(&b.frame, w, b.height * b.scale, b.stride as u32);
+    } else if !b.frame.is_empty()
+        && let Some(c) = &mut s.compositor
+    {
+        let _ = c.present_rgba8888(&b.frame, w, b.height * b.scale, b.stride as u32);
+    }
+}
 unsafe extern "C" fn frame(data: Data, buf: *mut WpeFdoShmExportedBuffer) {
     if buf.is_null() {
         return;
@@ -157,6 +212,10 @@ unsafe extern "C" fn frame(data: Data, buf: *mut WpeFdoShmExportedBuffer) {
                 (l.wl_shm_buffer_end_access)(shm);
                 b.overlay();
                 if !b.frame.is_empty()
+                    && let Some(p) = state.presenter.as_mut()
+                {
+                    p.submit(&b.frame, w, b.height * b.scale, b.stride as u32);
+                } else if !b.frame.is_empty()
                     && let Some(c) = state.compositor.as_mut()
                 {
                     let _ = c.present_argb8888(&b.frame, w, b.height * b.scale, b.stride as u32);
@@ -253,7 +312,11 @@ unsafe fn create(s: *mut WpeRuntimeState) -> bool {
             _wpe_reserved0: None,
             _wpe_reserved1: None,
         };
-        b.export = (l.wpe_view_backend_exportable_fdo_create)(&CLIENT, s.cast(), b.width, h);
+        b.export = if let Some(make) = l.pool_create {
+            make(s.cast(), b.width, h, b.scale, page_dma)
+        } else {
+            (l.wpe_view_backend_exportable_fdo_create)(&CLIENT, s.cast(), b.width, h)
+        };
         if b.export.is_null() {
             return false;
         }

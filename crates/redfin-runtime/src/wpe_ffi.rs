@@ -278,6 +278,8 @@ type FnWpeViewBackendDestroy = unsafe extern "C" fn(backend: *mut WpeViewBackend
 
 // libWPEBackend-fdo-1.0
 type FnWpeFdoInitializeShm = unsafe extern "C" fn() -> bool;
+pub type PoolFrame = unsafe extern "C" fn(*mut c_void,*const u8,u32,u32,u32);
+pub type PoolCreate = unsafe extern "C" fn(*mut c_void,u32,u32,u32,PoolFrame)->*mut WpeViewBackendExportableFdo;
 type FnWpeFdoGetVersion = unsafe extern "C" fn() -> c_uint;
 type FnWpeFdoExportableCreate = unsafe extern "C" fn(
     client: *const WpeViewBackendExportableFdoClient,
@@ -444,6 +446,8 @@ pub struct WpeLibs {
     // Keep library handles alive last (drop order)
     pub(crate) _lib_webkit: UnixLibrary,
     _lib_wpe_fdo: UnixLibrary,
+    _pool: Option<UnixLibrary>,
+    pub pool_create: Option<PoolCreate>,
     _lib_wpe: UnixLibrary,
     _lib_wayland_server: UnixLibrary,
     _lib_gobject: UnixLibrary,
@@ -826,6 +830,8 @@ impl WpeLibs {
 
                 _lib_webkit: lib_webkit,
                 _lib_wpe_fdo: lib_wpe_fdo,
+                _pool: None,
+                pool_create: None,
                 _lib_wpe: lib_wpe,
                 _lib_wayland_server: lib_wayland_server,
                 _lib_gobject: lib_gobject,
@@ -836,7 +842,28 @@ impl WpeLibs {
         Ok((libs, missing))
     }
 
-    /// Call `wpe_loader_init()` and `wpe_fdo_initialize_shm()`.
+    pub fn enable_pool(&mut self)->Result<(),WpeError>{
+        let path = std::env::var_os("REDFIN_WPE_POOL")
+            .map(std::path::PathBuf::from)
+            .filter(|p| p.is_file())
+            .or_else(|| {
+                let p = std::path::PathBuf::from("/data/redfin/w/pool.so");
+                p.is_file().then_some(p)
+            })
+            .unwrap_or_else(|| std::path::PathBuf::from("/w/pool.so"));
+        let path = path.to_string_lossy().into_owned();
+        let (pool,_) = open_shared_lib(&path)?;
+        // The adapter owns the FDO pool and exports opaque handles matching
+        // the existing view getter and destructor ABI. Keep it loaded for both views.
+        unsafe {
+            self.wpe_fdo_initialize_shm=load_sym(&self._lib_wpe_fdo,SONAME_WPE_FDO,b"wpe_fdo_initialize_dmabuf\0","wpe_fdo_initialize_dmabuf")?;
+            self.pool_create=Some(load_sym(&pool,"redfin-wpe-pool",b"redfin_create\0","redfin_create")?);
+            self.wpe_view_backend_exportable_fdo_get_view_backend=load_sym(&pool,"redfin-wpe-pool",b"redfin_backend\0","redfin_backend")?;
+            self.wpe_view_backend_exportable_fdo_destroy=load_sym(&pool,"redfin-wpe-pool",b"redfin_destroy\0","redfin_destroy")?;
+        }
+        self._pool=Some(pool);Ok(())
+    }
+    /// Initialize the selected FDO backend.
     pub fn init_shm_backend(&self) -> Result<(), WpeError> {
         let backend_cstr = CString::new(self.fdo_loaded_name.as_str())?;
         // SAFETY: `backend_cstr` is a valid NUL-terminated string.
