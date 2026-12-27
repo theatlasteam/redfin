@@ -684,7 +684,7 @@
         renderLockPinDots();
 
         if (state.pinEntry.length === state.lockSecret.length) {
-          if (state.pinEntry === state.lockSecret) {
+          if (window.RedfinUI ? RedfinUI.verifySecret(state.pinEntry, state.lockSecret) : state.pinEntry === state.lockSecret) {
             setLocked(false);
           } else {
             el.lockPinHint.textContent = "Incorrect PIN — try again";
