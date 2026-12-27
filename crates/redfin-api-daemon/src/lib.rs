@@ -437,7 +437,7 @@ fn static_headers() -> [(&'static str, &'static str); 4] {
         ("Access-Control-Allow-Origin", "*"),
         ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
         ("Access-Control-Allow-Headers", "Content-Type, X-Redfin-App"),
-        ("Cache-Control", "public, max-age=300"),
+        ("Cache-Control", "no-store"),
     ]
 }
 
