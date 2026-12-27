@@ -7,7 +7,7 @@ mount((b) => {
     : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/><circle cx="12" cy="12" r="3"/></svg>');
 
   const head = el('div', 'store-head');
-  head.innerHTML = '<div class="store-brand"><img class="store-logo" src="/modules/org.redfin.uikit/ui/logo.svg" alt="Redfin"><div><h1>Store</h1><p>Community modules for Redfin</p></div></div>';
+  head.innerHTML = '<div><h1>Store</h1><p>Community modules for Redfin</p></div>';
   const refreshBtn = el('button', 'btn sq', '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>');
   refreshBtn.type = 'button';
   refreshBtn.setAttribute('aria-label', 'Refresh catalog');
