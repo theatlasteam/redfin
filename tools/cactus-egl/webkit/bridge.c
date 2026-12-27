@@ -33,6 +33,9 @@ static void *resolve(const char *name){
  void *p=android_dlsym(name[0]=='e'?egl:gles,name);
  return p?p:vendor_proc(name);
 }
+int eglSwapBuffers(void*,void*);
+int eglSwapBuffersWithDamageKHR(void*,void*,int*,int);
+void glFlush(void);
 void *eglGetDisplay(void *display){fprintf(stderr,"%d eglGetDisplay\n",getpid());return ((void*(*)(void*))resolve("eglGetDisplay"))(0);}
 void *eglGetPlatformDisplay(unsigned type,void *d,void *attr){return eglGetDisplay(NULL);}
 static const unsigned char *renderer(unsigned key){
@@ -47,6 +50,9 @@ void *eglGetProcAddress(const char *name){
  if(!strcmp(name,"eglGetDisplay"))return eglGetDisplay;
  if(!strcmp(name,"glGetString"))return renderer;
  if(!strcmp(name,"eglQueryString"))return eglQueryString;
+ if(!strcmp(name,"eglSwapBuffers"))return eglSwapBuffers;
+ if(!strcmp(name,"eglSwapBuffersWithDamageKHR")||!strcmp(name,"eglSwapBuffersWithDamageEXT"))return eglSwapBuffersWithDamageKHR;
+ if(!strcmp(name,"glFlush"))return glFlush;
  if(!strncmp(name,"eglGetPlatformDisplay",21))return eglGetPlatformDisplay;
  return resolve(name);
 }
@@ -81,6 +87,33 @@ const char *eglQueryString(void *dpy,int name){
  const char *(*q)(void*,int)=resolve("eglQueryString");
  const char *r=q(dpy,name);
  return name==0x3055?filter_exts(r):r;
+}
+
+/* The dmabuf pool gives WebKit an imported ION buffer and reads it from the
+   UI process as soon as Wayland commit fires. Without a client-side GPU
+   completion point those CPU reads race queued GLES work and capture partial
+   frames (missing app bars, torn regions). Finish once per swap/flush. */
+static void finish_gpu(void){
+ static void (*finish)(void);
+ if(!finish) finish=(void(*)(void))resolve("glFinish");
+ if(finish) finish();
+}
+int eglSwapBuffers(void *dpy,void *surface){
+ static int (*swap)(void*,void*);
+ if(!swap) swap=(int(*)(void*,void*))resolve("eglSwapBuffers");
+ int r=swap(dpy,surface);finish_gpu();return r;
+}
+int eglSwapBuffersWithDamageKHR(void *dpy,void *surface,int *rects,int n_rects){
+ (void)rects;(void)n_rects;
+ return eglSwapBuffers(dpy,surface);
+}
+int eglSwapBuffersWithDamageEXT(void *dpy,void *surface,int *rects,int n_rects){
+ return eglSwapBuffersWithDamageKHR(dpy,surface,rects,n_rects);
+}
+void glFlush(void){
+ static void (*flush)(void);
+ if(!flush) flush=(void(*)(void))resolve("glFlush");
+ flush();finish_gpu();
 }
 #define EXPORT(name) __asm__(".text\n.align 2\n.global " #name "\n.type " #name ",%function\n" #name ":\n" \
 "adrp x16, addr_" #name "\nldr x16,[x16,:lo12:addr_" #name "]\ncbnz x16,1f\n" \
