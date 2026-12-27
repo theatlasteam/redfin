@@ -31,6 +31,27 @@ cargo test -p redfin-sdk -p redfin-sidl -p redfin-api-daemon -p redfin-composito
 
 For Cactus builds, install the AArch64 GNU cross compiler and add the Rust target with `rustup target add aarch64-unknown-linux-gnu`. Build the device runtime with `cargo build --release --target aarch64-unknown-linux-gnu -p redfin-runtime`. Run `cargo run -p redfin-cli -- --help` for image and root filesystem tooling. A bootable Cactus image also needs a compatible kernel and an ARM64 root filesystem with WPE WebKit. The QEMU target provides a separate test environment; the Lumia 630 target is a board-support skeleton.
 
+## Module store and shell extensions
+
+Settings → Modules → Module store installs catalog modules through `org.redfin.modules` (`store_catalog`, `store_install`, `store_remove`). Catalog and module files are fetched over HTTPS (or a local test URL), verified with SHA-256, staged, and swapped into `/data/redfin/modules/<id>` and `/data/redfin/apps/<app-id>` transactionally; failures roll back and state lives in `/data/redfin/store-state.json`. The default catalog is <https://raw.githubusercontent.com/theatlasteam/redfin-modules/main/catalog.json> (override with `REDFIN_MODULE_STORE_URL`).
+
+An app or extension module can customize the system shell without rebuilding `system.img` by declaring safe relative assets in its `module.toml`:
+
+```toml
+id = "org.redfin.mod.navbuttons"
+name = "Navigation Buttons"
+version = "1.0.0"
+kind = "app"
+
+[shell]
+script = "shell.js"   # optional, safe relative path
+style = "shell.css"   # optional, safe relative path
+```
+
+The API daemon exposes active extensions through `org.redfin.modules.shell_extensions()` and serves their files from `/modules/<module-id>/<relative-path>` (only from `/data/redfin/modules`, with traversal and symlink checks). After boot the system shell injects each extension's CSS and JS, isolates script load/runtime failures from shell startup, and reloads extensions on `modules.store_changed`. Extension scripts use the documented `window.RedfinShell` API (`back`, `closeApp`, `home`, `toggleDrawer`, `setDrawer`, `setShade`, `openApp`, `getState`, and `on(event, fn)` with `app-open`, `app-close`, `drawer`, and `state` events).
+
+The launcher also refreshes its app registry on `apps.installed` / `apps.uninstalled`, so store-installed apps appear without a reboot.
+
 ### Experimental PowerVR presentation
 
 Cactus normally uses CPU painting and NEON frame conversion. The [PowerVR worker](tools/cactus-egl/) can run final color conversion on the GPU at native resolution. It still copies the results back for scanout, and WebKit paints pages on the CPU. Set `REDFIN_PVR_ROOT` to a trusted worker installation and `REDFIN_PVR_FORCE=1` to keep using it when frames exceed the timing threshold. Timeouts and errors still fall back to the CPU. In a device benchmark, 60 native-size conversions took 3.72 seconds including startup, so expect slower UI updates with this mode enabled.
