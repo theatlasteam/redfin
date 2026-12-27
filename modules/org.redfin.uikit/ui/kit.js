@@ -11,17 +11,26 @@ const SHAPE_UNIT=Array.from({length:SHAPE_STEPS+1},(_,i)=>{
   const t=i/SHAPE_STEPS*Math.PI/2;
   return [Math.sqrt(Math.abs(Math.cos(t))),Math.sqrt(Math.abs(Math.sin(t)))];
 });
+const SHAPE_CACHE=new Map();
+function shapePath(w,h,r){
+  const key=w+'|'+h+'|'+r;
+  let d=SHAPE_CACHE.get(key);
+  if(d)return d;
+  d=`M${(w-r).toFixed(1)} 0`;
+  for(let i=1;i<=SHAPE_STEPS;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
+  for(let i=SHAPE_STEPS-1;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(h-r+r*y).toFixed(1)}`}
+  for(let i=1;i<=SHAPE_STEPS;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(h-r+r*y).toFixed(1)}`}
+  for(let i=SHAPE_STEPS-1;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
+  d+='Z';
+  if(SHAPE_CACHE.size>512)SHAPE_CACHE.clear();
+  SHAPE_CACHE.set(key,d);return d;
+}
 function shape(el){shapeEl(el)}
 function shapeEl(el){
   const w=el.offsetWidth,h=el.offsetHeight;
   if(!w||!h)return;
   const r=Math.min(+el.dataset.r||h/2,w/2,h/2);
-  let d=`M${(w-r).toFixed(1)} 0`;
-  for(let i=1;i<=SHAPE_STEPS;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
-  for(let i=SHAPE_STEPS-1;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(h-r+r*y).toFixed(1)}`}
-  for(let i=1;i<=SHAPE_STEPS;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(h-r+r*y).toFixed(1)}`}
-  for(let i=SHAPE_STEPS-1;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
-  el.style.clipPath=`path("${d}Z")`;
+  el.style.clipPath=`path("${shapePath(w,h,r)}")`;
 }
 const ro=new ResizeObserver(list=>list.forEach(e=>shapeEl(e.target)));
 const watch=root=>$$('.se',root).forEach(e=>ro.observe(e,{box:'border-box'}));
