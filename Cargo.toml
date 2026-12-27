@@ -1,0 +1,51 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/redfin-sdk",
+    "crates/redfin-sidl",
+    "crates/redfin-bus",
+    "crates/redfin-api-daemon",
+    "crates/redfin-gonk",
+    "crates/redfin-init",
+    "crates/redfin-compositor",
+    "crates/redfin-runtime",
+    "crates/redfin-fw",
+    "crates/redfin-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+thiserror = "2.0"
+libc = "0.2"
+flate2 = "1.1"
+tar = "0.4"
+xz2 = "0.1"
+zstd = "0.13"
+sha1 = "0.10"
+sha2 = "0.10"
+ext4-view = { version = "1.0", features = ["std"] }
+libloading = "0.8"
+redfin-sdk = { path = "crates/redfin-sdk" }
+redfin-sidl = { path = "crates/redfin-sidl" }
+redfin-compositor = { path = "crates/redfin-compositor" }
+redfin-gonk = { path = "crates/redfin-gonk" }
+redfin-fw = { path = "crates/redfin-fw" }
+
+[profile.dev]
+debug = 0
+split-debuginfo = "off"
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+debug = 0
+opt-level = "s"

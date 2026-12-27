@@ -1,0 +1,13 @@
+service settings "org.redfin.settings" capability "settings.read" {
+  struct SettingEntry {
+    key: String,
+    value: Value
+  }
+
+  method get(key: String) -> Option<Value>
+  method get_all() -> Vec<SettingEntry>
+  method set(key: String, value: Value) -> bool capability "settings.write"
+  method delete(key: String) -> bool capability "settings.write"
+
+  event changed(key: String, value: Option<Value>)
+}

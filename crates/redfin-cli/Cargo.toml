@@ -1,0 +1,16 @@
+[package]
+name = "redfin-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "redfin"
+path = "src/main.rs"
+
+[dependencies]
+redfin-sdk.workspace = true
+redfin-sidl.workspace = true
+redfin-fw.workspace = true
+serde.workspace = true
+serde_json.workspace = true

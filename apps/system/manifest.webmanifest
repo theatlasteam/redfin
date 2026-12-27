@@ -1,0 +1,29 @@
+{
+  "id": "system",
+  "name": "System Shell",
+  "short_name": "System",
+  "description": "Project Redfin OS shell providing status bar, setup handoff, lockscreen, app viewport, switcher, and system notifications.",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "capabilities": [
+    "system",
+    "power",
+    "power.reboot",
+    "wifi",
+    "modem",
+    "audio",
+    "settings.read",
+    "apps.manage",
+    "modules.manage"
+  ],
+  "theme_color": "#E11D48",
+  "background_color": "#0A0B0F",
+  "category": "system",
+  "system_app": true
+}

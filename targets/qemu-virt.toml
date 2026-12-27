@@ -1,0 +1,61 @@
+name = "QEMU Virt ARM64"
+codename = "qemu-virt"
+arch = "arm64"
+soc = "qemu-virt"
+ram_mb = 1024
+zram_mb = 0
+low_memory = false
+
+[display]
+width = 720
+height = 1440
+density = 320
+backend = "fbdev"
+fb_paths = ["/dev/fb0", "/dev/graphics/fb0"]
+
+[boot]
+format = "direct"
+base = 0x40000000
+page_size = 2048
+kernel_offset = 0x00008000
+ramdisk_offset = 0x01000000
+second_offset = 0x00f00000
+tags_offset = 0x00000100
+dtb_offset = 0x00000100
+header_version = 0
+cmdline = "console=ttyAMA0,115200 rdinit=/init redfin.target=qemu-virt"
+
+[storage]
+root_devices = ["/dev/vda"]
+data_devices = ["/dev/vdb"]
+system_size_mb = 1280
+userdata_size_mb = 256
+
+[usb]
+enabled = false
+
+[wifi]
+enabled = false
+driver = "none"
+interface = "wlan0"
+wpa_ctrl_dir = "/run/wpa_supplicant"
+
+[modem]
+enabled = true
+driver = "mock"
+
+[audio]
+enabled = false
+card = 0
+playback_device = 0
+capture_device = 0
+sample_rate = 44100
+period_size = 1024
+period_count = 4
+
+[network]
+static_eth_if = "eth0"
+static_eth_ip = "10.0.2.15"
+static_eth_netmask = "255.255.255.0"
+static_eth_gw = "10.0.2.2"
+dns = "10.0.2.3"

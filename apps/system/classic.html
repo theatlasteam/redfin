@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0B0F">
+  <title>Project Redfin</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="/apps/setup/fonts/medeo.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="native.css">
+  <script src="theme.js"></script>
+</head>
+<body>
+  <div id="shell" class="shell">
+    <!-- Top Status Bar (28px) -->
+    <header id="status-bar" class="status-bar" role="button" tabindex="0" aria-label="System status">
+      <div class="sb-left">
+        <span id="sb-time" class="sb-time">00:00</span>
+        <span id="sb-conn-dot" class="conn-dot offline" title="API daemon status"></span>
+        <span id="sb-badge" class="sb-badge">Redfin</span>
+      </div>
+      <div class="sb-right">
+        <span id="sb-wifi" class="sb-item" title="Wi-Fi">
+          <svg class="sb-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path class="wifi-arc w3" d="M2.5 8.5a14.5 14.5 0 0 1 19 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path class="wifi-arc w2" d="M6 12.2a9.8 9.8 0 0 1 12 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path class="wifi-arc w1" d="M9.5 15.8a5 5 0 0 1 5 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="19" r="1.7" fill="currentColor"/>
+          </svg>
+          <span id="sb-wifi-text" class="sb-text">—</span>
+        </span>
+        <span id="sb-cell" class="sb-item" title="Cellular">
+          <svg class="sb-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect class="bar b1" x="3" y="15" width="3" height="5" rx="1"/>
+            <rect class="bar b2" x="8" y="12" width="3" height="8" rx="1"/>
+            <rect class="bar b3" x="13" y="8" width="3" height="12" rx="1"/>
+            <rect class="bar b4" x="18" y="4" width="3" height="16" rx="1"/>
+          </svg>
+        </span>
+        <span id="sb-battery" class="sb-item" title="Battery">
+          <svg id="sb-batt-icon" class="sb-icon batt-icon" viewBox="0 0 28 16" aria-hidden="true">
+            <rect x="1" y="2" width="22" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <rect x="24" y="5.5" width="2.5" height="5" rx="1" fill="currentColor"/>
+            <rect id="sb-batt-fill" x="3.5" y="4.5" width="12" height="7" rx="1.4" fill="currentColor"/>
+            <path id="sb-batt-bolt" class="hidden" d="M13 3.5l-3.5 5h3L11.5 12.5l4-5.5h-3z" fill="#0A0B0F" stroke="#fff" stroke-width="0.6"/>
+          </svg>
+          <span id="sb-batt-text" class="sb-text">--%</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Quick Status Shade -->
+    <div id="status-shade" class="status-shade hidden" aria-hidden="true">
+      <div class="shade-card">
+        <div class="shade-header">
+          <div>
+            <div id="shade-board" class="shade-title">Project Redfin</div>
+            <div id="shade-sub" class="shade-sub">Connecting to api-daemon…</div>
+          </div>
+          <button id="shade-close" class="icon-btn" type="button" aria-label="Close">×</button>
+        </div>
+        <div class="shade-grid">
+          <div class="shade-tile">
+            <span class="shade-label">Wi-Fi</span>
+            <strong id="shade-wifi">Offline</strong>
+          </div>
+          <div class="shade-tile">
+            <span class="shade-label">Cellular</span>
+            <strong id="shade-cell">No signal</strong>
+          </div>
+          <div class="shade-tile">
+            <span class="shade-label">Battery</span>
+            <strong id="shade-batt">Unknown</strong>
+          </div>
+          <div class="shade-tile">
+            <span class="shade-label">Open Apps</span>
+            <strong id="shade-apps">1</strong>
+          </div>
+        </div>
+        <div class="shade-actions">
+          <button id="shade-settings-btn" class="pill-btn primary" type="button">Settings</button>
+          <button id="shade-lock-btn" class="pill-btn" type="button">Lock Screen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-host" class="toast-host" aria-live="polite"></div>
+
+    <!-- Main App Host Viewport -->
+    <main id="viewport" class="viewport" aria-label="Active application"></main>
+
+    <!-- Slide-up App Switcher / Recents -->
+    <section id="switcher" class="switcher hidden" aria-label="App switcher" aria-hidden="true">
+      <div class="switcher-backdrop" id="switcher-backdrop"></div>
+      <div class="switcher-sheet">
+        <div class="switcher-handle"></div>
+        <div class="switcher-header">
+          <span class="switcher-title">Open Apps</span>
+          <button id="switcher-clear-btn" class="pill-btn ghost" type="button">Close All</button>
+        </div>
+        <div id="switcher-list" class="switcher-list"></div>
+      </div>
+    </section>
+
+    <!-- Bottom Soft Navigation Bar (48px) -->
+    <nav id="navbar" class="navbar" aria-label="System navigation">
+      <button id="nav-back" class="nav-btn" type="button" aria-label="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <button id="nav-home" class="nav-btn" type="button" aria-label="Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </button>
+      <button id="nav-recents" class="nav-btn" type="button" aria-label="Recent apps">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="6" y="6" width="12" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <span id="nav-recents-count" class="recents-badge">1</span>
+      </button>
+      <button id="nav-lock" class="nav-btn" type="button" aria-label="Lock screen">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="11" width="14" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/>
+          <path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </nav>
+
+    <!-- Fullscreen First-Time Setup Overlay -->
+    <section id="ftu-overlay" class="ftu-overlay hidden" aria-label="Redfin Setup" aria-hidden="true">
+      <iframe id="ftu-frame" class="ftu-frame" title="Redfin Setup"></iframe>
+    </section>
+
+    <!-- Lockscreen Overlay -->
+    <section id="lockscreen" class="lockscreen hidden" aria-label="Lock screen" aria-hidden="true">
+      <div class="lock-top">
+        <div id="lock-device-pill" class="lock-pill">
+          <span class="pill-dot"></span>
+          <span id="lock-pill-text">Redfin · --%</span>
+        </div>
+      </div>
+      <div class="lock-center">
+        <svg class="lock-emblem" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" aria-hidden="true">
+          <defs>
+            <linearGradient id="sysLockGrad" gradientUnits="userSpaceOnUse" x1="60" y1="54" x2="196" y2="194">
+              <stop offset="0%" stop-color="#FF5E3A" />
+              <stop offset="50%" stop-color="#E11D48" />
+              <stop offset="100%" stop-color="#881337" />
+            </linearGradient>
+            <filter id="sysLockRound" x="-10%" y="-10%" width="120%" height="120%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="blur" />
+              <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9" result="goo" />
+              <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+            </filter>
+            <clipPath id="sysLockMask">
+              <path d="M 62 192 C 74 118, 120 64, 194 56 C 186 118, 166 166, 136 192 Z" />
+            </clipPath>
+          </defs>
+          <g filter="url(#sysLockRound)">
+            <g clip-path="url(#sysLockMask)">
+              <rect x="40" y="52" width="170" height="38" fill="url(#sysLockGrad)" />
+              <rect x="40" y="102" width="170" height="40" fill="url(#sysLockGrad)" />
+              <rect x="40" y="154" width="170" height="42" fill="url(#sysLockGrad)" />
+            </g>
+          </g>
+        </svg>
+        <div id="lock-time" class="lock-time">00:00</div>
+        <div id="lock-date" class="lock-date">Sunday, 27 December</div>
+        <div id="lock-meta" class="lock-meta">Project Redfin Mobile OS</div>
+      </div>
+
+      <!-- PIN Unlock Pad (shown when lock.type starts with "PIN") -->
+      <div id="lock-pin-panel" class="lock-pin-panel hidden">
+        <div id="lock-pin-hint" class="lock-pin-hint">Enter PIN to unlock</div>
+        <div id="lock-pin-dots" class="lock-pin-dots"></div>
+        <div id="lock-pin-pad" class="lock-pin-pad">
+          <button type="button" class="lp-key" data-key="1">1</button>
+          <button type="button" class="lp-key" data-key="2">2</button>
+          <button type="button" class="lp-key" data-key="3">3</button>
+          <button type="button" class="lp-key" data-key="4">4</button>
+          <button type="button" class="lp-key" data-key="5">5</button>
+          <button type="button" class="lp-key" data-key="6">6</button>
+          <button type="button" class="lp-key" data-key="7">7</button>
+          <button type="button" class="lp-key" data-key="8">8</button>
+          <button type="button" class="lp-key" data-key="9">9</button>
+          <button type="button" class="lp-key muted" data-key="clear">Clear</button>
+          <button type="button" class="lp-key" data-key="0">0</button>
+          <button type="button" class="lp-key muted" data-key="back" aria-label="Backspace">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+              <line x1="18" y1="9" x2="12" y2="15"></line>
+              <line x1="12" y1="9" x2="18" y2="15"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="lock-swipe-bottom" class="lock-bottom">
+        <button id="unlock-btn" class="unlock-pill" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Swipe or Tap to Unlock</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Generated Redfin SIDL SDK -->
+  <script src="/sdk/core.js"></script>
+  <script src="/sdk/session.js"></script>
+  <script src="/sdk/power.js"></script>
+  <script src="/sdk/wifi.js"></script>
+  <script src="/sdk/modem.js"></script>
+  <script src="/sdk/settings.js"></script>
+  <script src="/sdk/apps.js"></script>
+  <script src="/sdk/modules.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

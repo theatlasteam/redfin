@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0B0F" />
+  <title>Redfin Setup</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="/apps/setup/fonts/medeo.css" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="/apps/system/tokens.css">
+  <link rel="stylesheet" href="/apps/system/native.css">
+  <script src="/apps/system/theme.js"></script>
+</head>
+<body>
+  <div class="ftu-shell">
+    <header class="ftu-header">
+      <div class="brand-mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="30" height="30" aria-hidden="true">
+          <defs>
+            <linearGradient id="miniGrad" gradientUnits="userSpaceOnUse" x1="60" y1="54" x2="196" y2="194">
+              <stop offset="0%" stop-color="#FF5E3A" />
+              <stop offset="50%" stop-color="#E11D48" />
+              <stop offset="100%" stop-color="#881337" />
+            </linearGradient>
+            <filter id="miniRound" x="-10%" y="-10%" width="120%" height="120%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="blur" />
+              <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9" result="goo" />
+              <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+            </filter>
+            <clipPath id="miniMask">
+              <path d="M 62 192 C 74 118, 120 64, 194 56 C 186 118, 166 166, 136 192 Z" />
+            </clipPath>
+          </defs>
+          <g filter="url(#miniRound)">
+            <g clip-path="url(#miniMask)">
+              <rect x="40" y="52" width="170" height="38" fill="url(#miniGrad)" />
+              <rect x="40" y="102" width="170" height="40" fill="url(#miniGrad)" />
+              <rect x="40" y="154" width="170" height="42" fill="url(#miniGrad)" />
+            </g>
+          </g>
+        </svg>
+        <span>Redfin</span>
+      </div>
+
+      <div class="step-progress" id="stepProgress" aria-label="Setup progress">
+        <div class="step-bar active"></div>
+        <div class="step-bar"></div>
+        <div class="step-bar"></div>
+        <div class="step-bar"></div>
+        <div class="step-bar"></div>
+        <div class="step-bar"></div>
+        <div class="step-bar"></div>
+      </div>
+    </header>
+
+    <main class="steps-viewport">
+      <!-- Step 0: Welcome -->
+      <section class="step-page active" data-step="0">
+        <div class="welcome-stage">
+          <div class="hero-emblem">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="112" height="112" aria-label="Redfin logo">
+              <defs>
+                <linearGradient id="unifiedFinGrad" gradientUnits="userSpaceOnUse" x1="60" y1="54" x2="196" y2="194">
+                  <stop offset="0%" stop-color="#FF5E3A" />
+                  <stop offset="50%" stop-color="#E11D48" />
+                  <stop offset="100%" stop-color="#881337" />
+                </linearGradient>
+                <filter id="roundCorners" x="-10%" y="-10%" width="120%" height="120%">
+                  <feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="blur" />
+                  <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9" result="goo" />
+                  <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+                </filter>
+                <clipPath id="finMask">
+                  <path d="M 62 192 C 74 118, 120 64, 194 56 C 186 118, 166 166, 136 192 Z" />
+                </clipPath>
+              </defs>
+              <g filter="url(#roundCorners)">
+                <g clip-path="url(#finMask)">
+                  <rect x="40" y="52" width="170" height="38" fill="url(#unifiedFinGrad)" />
+                  <rect x="40" y="102" width="170" height="40" fill="url(#unifiedFinGrad)" />
+                  <rect x="40" y="154" width="170" height="42" fill="url(#unifiedFinGrad)" />
+                </g>
+              </g>
+            </svg>
+          </div>
+          <div class="device-chip hidden" id="deviceChip">
+            <span class="device-dot"></span>
+            <span id="deviceChipText">Redfin Device</span>
+          </div>
+          <h1 class="hero-title">An operating system built in swappable parts.</h1>
+          <p class="hero-copy">
+            Let us get your device connected and ready. You can customize or replace shell modules anytime after setup.
+          </p>
+        </div>
+      </section>
+
+      <!-- Step 1: Language -->
+      <section class="step-page" data-step="1">
+        <h1>Choose your language</h1>
+        <p class="step-desc">Sets system text, dates, and keyboard defaults across the device.</p>
+
+        <div class="choice-list" id="langList" role="radiogroup" aria-label="Language">
+          <div class="choice-row selected" data-val="English (US)" role="radio" aria-checked="true" tabindex="0">
+            <div class="choice-text">
+              <span class="choice-title">English (United States)</span>
+              <span class="choice-sub">en-US, default system pack</span>
+            </div>
+            <div class="radio-dot"></div>
+          </div>
+
+          <div class="choice-row" data-val="Русский" role="radio" aria-checked="false" tabindex="0">
+            <div class="choice-text">
+              <span class="choice-title">Русский</span>
+              <span class="choice-sub">ru-RU, Cyrillic font pack included</span>
+            </div>
+            <div class="radio-dot"></div>
+          </div>
+
+          <div class="choice-row" data-val="Español" role="radio" aria-checked="false" tabindex="0">
+            <div class="choice-text">
+              <span class="choice-title">Español</span>
+              <span class="choice-sub">es-ES, built-in locale</span>
+            </div>
+            <div class="radio-dot"></div>
+          </div>
+
+          <div class="choice-row" data-val="日本語" role="radio" aria-checked="false" tabindex="0">
+            <div class="choice-text">
+              <span class="choice-title">日本語</span>
+              <span class="choice-sub">ja-JP, compact glyph subset</span>
+            </div>
+            <div class="radio-dot"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2: Wi-Fi (live scan + Password Dialog) -->
+      <section class="step-page" data-step="2">
+        <div class="step-heading-row">
+          <div>
+            <h1>Connect to Wi-Fi</h1>
+            <p class="step-desc">Select a network to sync system time and fetch module updates later.</p>
+          </div>
+          <button type="button" class="refresh-btn" id="wifiRefreshBtn" aria-label="Refresh Wi-Fi networks">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8.2" />
+              <polyline points="21 3 21 8.2 15.8 8.2" />
+            </svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        <div class="choice-list" id="wifiList">
+          <div class="choice-row empty-row">
+            <div class="choice-text">
+              <span class="choice-title">Scanning for networks…</span>
+              <span class="choice-sub">Checking Wi-Fi hardware</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 3: Date & Time (with Custom Select) -->
+      <section class="step-page" data-step="3">
+        <h1>Date and time</h1>
+        <p class="step-desc">Keep your clock synced automatically or set your local preferences.</p>
+
+        <div class="choice-list">
+          <div class="choice-row selected" data-setting="autoTime" role="switch" aria-checked="true" tabindex="0">
+            <div class="choice-text">
+              <span class="choice-title">Set time automatically</span>
+              <span class="choice-sub">Use network and carrier time</span>
+            </div>
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </div>
+
+          <div class="choice-row selected" data-setting="clock24" role="switch" aria-checked="true" tabindex="0">
+            <div class="choice-text">
+              <span class="choice-title">Use 24-hour format</span>
+              <span class="choice-sub">Display 14:30 instead of 2:30 PM</span>
+            </div>
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Time zone</span>
+          <div class="custom-select" id="tzDropdown">
+            <button type="button" class="select-trigger" id="tzTrigger" aria-haspopup="listbox" aria-expanded="false">
+              <span id="tzValue">Europe / Moscow (UTC+3)</span>
+              <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div class="select-menu" id="tzMenu" role="listbox">
+              <div class="select-option selected" data-val="Europe / Moscow (UTC+3)" role="option">Europe / Moscow (UTC+3)</div>
+              <div class="select-option" data-val="UTC (UTC+0)" role="option">UTC (UTC+0)</div>
+              <div class="select-option" data-val="America / New York (UTC-5)" role="option">America / New York (UTC-5)</div>
+              <div class="select-option" data-val="Asia / Tokyo (UTC+9)" role="option">Asia / Tokyo (UTC+9)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 4: Privacy -->
+      <section class="step-page" data-step="4">
+        <h1>Privacy preferences</h1>
+        <p class="step-desc">Decide what runs locally on your device. You can change these anytime.</p>
+
+        <div class="choice-list">
+          <div class="choice-row" data-setting="location" role="switch" aria-checked="false" tabindex="0">
+            <div class="choice-text">
+              <span class="choice-title">Location services</span>
+              <span class="choice-sub">Allow GPS and network positioning for apps</span>
+            </div>
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </div>
+
+          <div class="choice-row" data-setting="crashLogs" role="switch" aria-checked="false" tabindex="0">
+            <div class="choice-text">
+              <span class="choice-title">Local crash logs</span>
+              <span class="choice-sub">Save diagnostic logs to device storage</span>
+            </div>
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 5: Screen Lock (Android-style method picker + dedicated entry screens) -->
+      <section class="step-page" data-step="5">
+        <!-- Subview A: Choose Lock Method -->
+        <div class="lock-subview active" id="lockChoose">
+          <h1>Set a screen lock</h1>
+          <p class="step-desc">Prevent others from using this device without your permission.</p>
+
+          <div class="choice-list" id="lockMethodList">
+            <div class="choice-row" data-method="pin" tabindex="0">
+              <div class="choice-text">
+                <span class="choice-title">PIN</span>
+                <span class="choice-sub">4 to 6 digits</span>
+              </div>
+              <div class="row-trailing">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </div>
+            </div>
+
+            <div class="choice-row" data-method="pattern" tabindex="0">
+              <div class="choice-text">
+                <span class="choice-title">Pattern</span>
+                <span class="choice-sub">Connect at least 4 dots</span>
+              </div>
+              <div class="row-trailing">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </div>
+            </div>
+
+            <div class="choice-row" data-method="password" tabindex="0">
+              <div class="choice-text">
+                <span class="choice-title">Password</span>
+                <span class="choice-sub">Letters and numbers</span>
+              </div>
+              <div class="row-trailing">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subview B: PIN Numbers-Only Keypad -->
+        <div class="lock-subview" id="lockPinView">
+          <h1 id="pinHeading">Choose your PIN</h1>
+          <p class="step-desc" id="pinSub">Enter at least 4 digits to unlock your device.</p>
+
+          <div class="pin-dots" id="pinDots">
+            <div class="pin-dot"></div>
+            <div class="pin-dot"></div>
+            <div class="pin-dot"></div>
+            <div class="pin-dot"></div>
+            <div class="pin-dot"></div>
+            <div class="pin-dot"></div>
+          </div>
+
+          <div class="keypad" id="pinKeypad">
+            <button type="button" class="key-btn" data-key="1">1</button>
+            <button type="button" class="key-btn" data-key="2">2</button>
+            <button type="button" class="key-btn" data-key="3">3</button>
+            <button type="button" class="key-btn" data-key="4">4</button>
+            <button type="button" class="key-btn" data-key="5">5</button>
+            <button type="button" class="key-btn" data-key="6">6</button>
+            <button type="button" class="key-btn" data-key="7">7</button>
+            <button type="button" class="key-btn" data-key="8">8</button>
+            <button type="button" class="key-btn" data-key="9">9</button>
+            <button type="button" class="key-btn key-muted" data-key="clear">Clear</button>
+            <button type="button" class="key-btn" data-key="0">0</button>
+            <button type="button" class="key-btn key-muted" data-key="back" aria-label="Backspace">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+                <line x1="18" y1="9" x2="12" y2="15"></line>
+                <line x1="12" y1="9" x2="18" y2="15"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Subview C: Pattern Entry -->
+        <div class="lock-subview" id="lockPatternView">
+          <h1>Draw your pattern</h1>
+          <p class="step-desc">Tap at least 4 nodes in order to set your unlock pattern.</p>
+
+          <div class="pattern-grid" id="patternGrid">
+            <div class="pattern-node" data-node="1"></div>
+            <div class="pattern-node" data-node="2"></div>
+            <div class="pattern-node" data-node="3"></div>
+            <div class="pattern-node" data-node="4"></div>
+            <div class="pattern-node" data-node="5"></div>
+            <div class="pattern-node" data-node="6"></div>
+            <div class="pattern-node" data-node="7"></div>
+            <div class="pattern-node" data-node="8"></div>
+            <div class="pattern-node" data-node="9"></div>
+          </div>
+          <p class="pattern-status" id="patternStatus">0 nodes selected</p>
+          <div class="pattern-actions">
+            <button type="button" class="text-action hidden" id="patternResetBtn">Reset pattern</button>
+          </div>
+        </div>
+
+        <!-- Subview D: Password Entry -->
+        <div class="lock-subview" id="lockPasswordView">
+          <h1>Choose a password</h1>
+          <p class="step-desc">Enter at least 4 characters to protect your device.</p>
+
+          <div class="field-group" style="margin-top: 4px;">
+            <label class="field-label" for="lockPassInput">Device password</label>
+            <input class="text-input" id="lockPassInput" type="password" placeholder="Enter password" autocomplete="off" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 6: Summary -->
+      <section class="step-page" data-step="6">
+        <h1>Ready to start</h1>
+        <p class="step-desc">Your base Redfin system is configured with the settings below.</p>
+
+        <div class="summary-list">
+          <div class="summary-item">
+            <span class="summary-key">Language</span>
+            <span class="summary-val" id="sumLang">English (US)</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-key">Network</span>
+            <span class="summary-val" id="sumWifi">Offline setup</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-key">Time zone</span>
+            <span class="summary-val" id="sumTz">Europe / Moscow (UTC+3)</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-key">Screen lock</span>
+            <span class="summary-val" id="sumLock">None (swipe)</span>
+          </div>
+        </div>
+
+        <p class="summary-note">
+          The default shell will load first. Open Settings after setup to swap, remove, or install custom modules.
+        </p>
+      </section>
+    </main>
+
+    <!-- Morphing Bottom Controls -->
+    <footer class="ftu-footer">
+      <button class="btn-back collapsed" id="btnBack" type="button" aria-label="Go back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+
+      <button class="btn-skip collapsed" id="btnSkip" type="button">Skip Wi-Fi</button>
+
+      <button class="btn-primary" id="btnNext" type="button">
+        <span class="btn-label" id="btnLabel">Get started</span>
+      </button>
+    </footer>
+
+    <!-- Wi-Fi Password Dialog -->
+    <div class="dialog-backdrop" id="wifiDialog" role="dialog" aria-modal="true" aria-labelledby="wifiDialogTitle">
+      <div class="dialog-panel">
+        <h2 class="dialog-title" id="wifiDialogTitle">Connect to network</h2>
+        <p class="dialog-sub" id="wifiDialogSub">Enter the password for this Wi-Fi network.</p>
+        <input class="text-input" id="wifiDialogInput" type="password" placeholder="Password" autocomplete="off" />
+        <p class="dialog-error hidden" id="wifiDialogError"></p>
+        <div class="dialog-actions">
+          <button type="button" class="dialog-btn cancel" id="wifiDialogCancel">Cancel</button>
+          <button type="button" class="dialog-btn confirm" id="wifiDialogConnect">Connect</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/sdk/core.js"></script>
+  <script src="/sdk/session.js"></script>
+  <script src="/sdk/wifi.js"></script>
+  <script src="/sdk/settings.js"></script>
+  <script src="/sdk/power.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

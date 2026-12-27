@@ -1,0 +1,18 @@
+service audio "org.redfin.audio" capability "audio" {
+  struct AudioStatus {
+    enabled: bool,
+    volume: u32,
+    muted: bool,
+    route: String,
+    headset_connected: bool
+  }
+
+  method get_status() -> AudioStatus
+  method set_volume(level: u32) -> bool
+  method set_muted(muted: bool) -> bool
+  method set_route(route: String) -> bool
+  method play_tone(freq_hz: u32, duration_ms: u32) -> bool
+
+  event status_changed(status: AudioStatus)
+  event headset_changed(connected: bool)
+}

@@ -1,0 +1,10 @@
+--- a/drivers/misc/mediatek/Kconfig
++++ b/drivers/misc/mediatek/Kconfig
+@@ -1,7 +1,6 @@
+ 
+ menuconfig MEDIATEK_SOLUTION
+ 	bool "MediaTek Properitary Configuration"
+-	select FW_LOADER_USER_HELPER_FALLBACK
+ 	select I2C
+ 	help
+ 	  Check this to enable MediaTek properity configuration.

@@ -1,0 +1,21 @@
+service power "org.redfin.power" capability "power" {
+  struct BatteryInfo {
+    level: u32,
+    voltage_mv: u32,
+    temp_c: f64,
+    status: String,
+    charging: bool,
+    technology: String
+  }
+
+  method get_battery() -> BatteryInfo
+  method get_brightness() -> u32
+  method set_brightness(level: u32) -> bool
+  method set_led(color: String, value: u32) -> bool
+  method vibrate(ms: u32) -> bool
+  method reboot() -> bool capability "power.reboot"
+  method poweroff() -> bool capability "power.reboot"
+
+  event battery_changed(info: BatteryInfo)
+  event brightness_changed(level: u32)
+}

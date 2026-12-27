@@ -1,0 +1,75 @@
+--- a/drivers/usb/gadget/function/rndis.c
++++ b/drivers/usb/gadget/function/rndis.c
+@@ -1240,6 +1240,7 @@
+ 	params->v = v;
+ 	params->max_pkt_per_xfer = 1;
+ 	INIT_LIST_HEAD(&(params->resp_queue));
++	spin_lock_init(&params->resp_lock);
+ 	pr_debug("%s: configNr = %d\n", __func__, i);
+ 
+ #ifdef CONFIG_MTK_MD_DIRECT_TETHERING_SUPPORT
+@@ -1360,10 +1361,12 @@
+ {
+ 	rndis_resp_t *r;
+ 	struct list_head *act, *tmp;
++	unsigned long flags;
+ 
+ 	if (rndis_debug > 2)
+ 		RNDIS_DBG("\n");
+ 
++	spin_lock_irqsave(&params->resp_lock, flags);
+ 	list_for_each_safe(act, tmp, &(params->resp_queue)) {
+ 		if (!act)
+ 			continue;
+@@ -1374,7 +1377,7 @@
+ 			kfree(r);
+ 		}
+ 	}
+-	spin_unlock(&params->resp_lock);
++	spin_unlock_irqrestore(&params->resp_lock, flags);
+ }
+ EXPORT_SYMBOL_GPL(rndis_free_response);
+ 
+@@ -1382,20 +1385,22 @@
+ {
+ 	rndis_resp_t *r;
+ 	struct list_head *act, *tmp;
++	unsigned long flags;
+ 
+ 	if (!length) return NULL;
+ 
++	spin_lock_irqsave(&params->resp_lock, flags);
+ 	list_for_each_safe(act, tmp, &(params->resp_queue)) {
+ 		r = list_entry(act, rndis_resp_t, list);
+ 		if (!r->send) {
+ 			r->send = 1;
+ 			*length = r->length;
+-			spin_unlock(&params->resp_lock);
++			spin_unlock_irqrestore(&params->resp_lock, flags);
+ 			return r->buf;
+ 		}
+ 	}
+ 
+-	spin_unlock(&params->resp_lock);
++	spin_unlock_irqrestore(&params->resp_lock, flags);
+ 	return NULL;
+ }
+ EXPORT_SYMBOL_GPL(rndis_get_next_response);
+@@ -1403,6 +1408,7 @@
+ static rndis_resp_t *rndis_add_response(struct rndis_params *params, u32 length)
+ {
+ 	rndis_resp_t *r;
++	unsigned long flags;
+ 
+ 	if (rndis_debug > 2)
+ 		RNDIS_DBG("\n");
+@@ -1415,7 +1421,9 @@
+ 	r->length = length;
+ 	r->send = 0;
+ 
++	spin_lock_irqsave(&params->resp_lock, flags);
+ 	list_add_tail(&r->list, &(params->resp_queue));
++	spin_unlock_irqrestore(&params->resp_lock, flags);
+ 	return r;
+ }
+ 

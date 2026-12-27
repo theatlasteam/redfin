@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0B0F">
+  <title>Redfin Home</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="/apps/setup/fonts/medeo.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/apps/system/tokens.css">
+  <link rel="stylesheet" href="/apps/system/native.css">
+  <script src="/apps/system/theme.js"></script>
+</head>
+<body>
+  <div class="screen">
+    <header class="hero">
+      <div class="hero-top">
+        <div class="brand-pill">
+          <svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" aria-hidden="true">
+            <defs>
+              <linearGradient id="homeBrandGrad" gradientUnits="userSpaceOnUse" x1="60" y1="54" x2="196" y2="194">
+                <stop offset="0%" stop-color="#FF5E3A" />
+                <stop offset="50%" stop-color="#E11D48" />
+                <stop offset="100%" stop-color="#881337" />
+              </linearGradient>
+              <filter id="homeBrandRound" x="-10%" y="-10%" width="120%" height="120%">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="blur" />
+                <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9" result="goo" />
+                <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+              </filter>
+              <clipPath id="homeBrandMask">
+                <path d="M 62 192 C 74 118, 120 64, 194 56 C 186 118, 166 166, 136 192 Z" />
+              </clipPath>
+            </defs>
+            <g filter="url(#homeBrandRound)">
+              <g clip-path="url(#homeBrandMask)">
+                <rect x="40" y="52" width="170" height="38" fill="url(#homeBrandGrad)" />
+                <rect x="40" y="102" width="170" height="40" fill="url(#homeBrandGrad)" />
+                <rect x="40" y="154" width="170" height="42" fill="url(#homeBrandGrad)" />
+              </g>
+            </g>
+          </svg>
+          <span>Redfin</span>
+        </div>
+        <span id="link-pill" class="link-pill offline">
+          <span class="dot"></span>
+          <span id="link-label">Offline</span>
+        </span>
+      </div>
+      <div id="clock" class="clock">00:00</div>
+      <div id="date" class="date">Loading date…</div>
+    </header>
+
+    <!-- Live System Status Card -->
+    <section id="status-card" class="status-card" role="button" tabindex="0" aria-label="Open System Settings">
+      <div class="status-head">
+        <div>
+          <div id="board-name" class="board-name">Redfin Device</div>
+          <div id="board-sub" class="board-sub">Modular Rust OS · WPE WebKit</div>
+        </div>
+        <span class="chevron" aria-hidden="true">›</span>
+      </div>
+      <div class="status-metrics">
+        <div class="metric">
+          <span class="metric-label">Battery</span>
+          <strong id="m-batt">--%</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Wi-Fi</span>
+          <strong id="m-wifi">—</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Cellular</span>
+          <strong id="m-cell">—</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Modules</span>
+          <strong id="m-mods">—</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- App Launcher Grid -->
+    <section class="grid-section" aria-label="Applications">
+      <div class="section-head">
+        <span class="section-title">Apps</span>
+        <span id="apps-count" class="section-count">0</span>
+      </div>
+      <div id="app-grid" class="app-grid"></div>
+    </section>
+
+    <!-- Quick Dock -->
+    <footer class="dock" aria-label="Quick dock">
+      <button class="dock-btn" data-app="dialer" type="button" aria-label="Dialer">
+        <span class="dock-icon dialer">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24c1.1.36 2.3.56 3.6.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.3.2 2.5.56 3.6a1 1 0 0 1-.25 1z" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>Dialer</span>
+      </button>
+      <button class="dock-btn" data-app="browser" type="button" aria-label="Browser">
+        <span class="dock-icon browser">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+            <ellipse cx="12" cy="12" rx="4" ry="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <line x1="3.5" y1="12" x2="20.5" y2="12" stroke="currentColor" stroke-width="1.8"/>
+          </svg>
+        </span>
+        <span>Browser</span>
+      </button>
+      <button class="dock-btn" data-app="settings" type="button" aria-label="Settings">
+        <span class="dock-icon settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+        </span>
+        <span>Settings</span>
+      </button>
+    </footer>
+  </div>
+
+  <script src="/sdk/core.js"></script>
+  <script src="/sdk/session.js"></script>
+  <script src="/sdk/apps.js"></script>
+  <script src="/sdk/power.js"></script>
+  <script src="/sdk/wifi.js"></script>
+  <script src="/sdk/modem.js"></script>
+  <script src="/sdk/modules.js"></script>
+  <script src="/sdk/settings.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Redfin UI Kit</title>
+<link rel="stylesheet" href="/apps/setup/fonts/medeo.css">
+<link rel="stylesheet" href="tokens.css">
+<style>*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font:300 15px/1.45 "Medeo Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:40px 20px 120px}
+button,input{font:inherit;color:inherit;border:0;background:none;outline:0}
+button{cursor:pointer}
+:focus-visible{filter:brightness(1.3) contrast(1.1);text-decoration:underline}
+header,main{max-width:1100px;margin:0 auto}
+header{margin-bottom:24px}
+h1{font-size:40px;font-weight:400;letter-spacing:-.035em}
+h2{font-size:13px;font-weight:400;color:var(--sub)}
+main{columns:3 320px;column-gap:14px}
+section{break-inside:avoid;display:flex;flex-direction:column;gap:14px;background:var(--surface);padding:24px;margin-bottom:14px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.between{justify-content:space-between;flex-wrap:nowrap}
+.sub{font-size:13px;color:var(--sub)}
+
+</style>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<header><h1>Redfin UI Kit</h1><p class="sub">Core components</p></header>
+
+<main>
+<section class="se" data-r="52">
+  <h2>Color</h2>
+  <div class="row between"><div class="row" id="swatches"></div></div>
+  <div class="row between"><span>Light mode</span><button class="switch" id="theme" role="switch" aria-checked="false" aria-label="Light mode"><i></i></button></div>
+</section>
+
+<section class="se" data-r="52">
+  <h2>Switches</h2>
+  <div class="row between"><span>Wi-Fi</span><button class="switch" role="switch" aria-checked="true" aria-label="Wi-Fi"><i></i></button></div>
+  <div class="row between"><span>Bluetooth</span><button class="switch" role="switch" aria-checked="false" aria-label="Bluetooth"><i></i></button></div>
+</section>
+
+<section class="se" data-r="52">
+  <h2>Sliders</h2>
+  <div class="slider" data-value="60" aria-label="Volume"></div>
+  <div class="slider thick" data-value="45" aria-label="Brightness"></div>
+</section>
+
+<section class="se" data-r="52">
+  <h2>Buttons</h2>
+  <div class="row"><button class="btn pri se">Primary</button><button class="btn inv se">Inverse</button><button class="btn se">Tonal</button></div>
+  <div class="row"><button class="btn plain se">Text</button><button class="btn se" disabled>Disabled</button><button class="btn sq se" aria-label="Add">＋</button></div>
+  <button class="btn pri wide se" id="loader">Install module</button>
+</section>
+
+<section class="se" data-r="52">
+  <h2>Selection</h2>
+  <div class="row between"><span>Sync photos</span><button class="check se" role="checkbox" aria-checked="true" aria-label="Sync photos"></button></div>
+  <div class="row between"><span>Ring</span><button class="check radio se" role="radio" aria-checked="true" aria-label="Ring"><i class="se"></i></button></div>
+  <div class="row between"><span>Vibrate</span><button class="check radio se" role="radio" aria-checked="false" aria-label="Vibrate"><i class="se"></i></button></div>
+  <div class="row"><button class="chip se" aria-pressed="true">All</button><button class="chip se" aria-pressed="false">System</button><button class="chip se" aria-pressed="false">Modules</button></div>
+</section>
+
+<section class="se" data-r="52">
+  <h2>Segmented control and navigation</h2>
+  <div class="seg se" data-r="24"><span class="ind se" data-r="20"></span><button class="on">Day</button><button>Week</button><button>Month</button></div>
+  <div class="seg nav se" data-r="32"><span class="ind se" data-r="28"></span>
+    <button class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10H3z"/></svg>Home</button>
+    <button><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4z"/></svg>Inbox</button>
+    <button><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu</button>
+  </div>
+</section>
+
+<section class="se" data-r="52">
+  <h2>Inputs</h2>
+  <input class="kit-input se" data-r="24" placeholder="Device name" aria-label="Device name">
+  <input class="kit-input se" data-r="24" type="password" placeholder="Password" aria-label="Password">
+</section>
+
+<section class="se" data-r="52">
+  <h2>Quick tiles</h2>
+  <div class="tiles">
+    <button class="tile se" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9a14 14 0 0118 0M6 13a9 9 0 0112 0M9.5 17a4 4 0 015 0"/></svg><span>Wi-Fi<small>On</small></span></button>
+    <button class="tile se" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg><span>Bluetooth<small>Off</small></span></button>
+    <button class="tile se" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/></svg><span>Torch<small>Off</small></span></button>
+    <button class="tile se" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20 15A9 9 0 019 4a9 9 0 1011 11z"/></svg><span>Night<small>Off</small></span></button>
+  </div>
+</section>
+
+<section class="se" data-r="52">
+  <h2>List and feedback</h2>
+  <div class="list se" data-r="32">
+    <div class="item"><span class="badge se"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12l18-4v8z"/></svg></span><span class="grow">Airplane mode</span><button class="switch" role="switch" aria-checked="false" aria-label="Airplane mode"><i></i></button></div>
+    <div class="item"><span class="badge se"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 14v7h14v-7"/></svg></span><span class="grow">Share device</span><button class="btn sq plain se" data-open="sheet" aria-label="Open share sheet">›</button></div>
+  </div>
+  <div class="bar" id="progress"><i></i></div>
+  <div class="row"><button class="btn se" id="advance">Advance</button><button class="btn se" id="toastBtn">Toast</button><button class="btn se" data-open="dialog">Dialog</button></div>
+</section>
+</main>
+
+<div class="scrim" id="dialog"><div class="panel se" data-r="56" role="dialog" aria-modal="true" aria-label="Remove module">
+  <p style="font-size:20px">Remove module?</p>
+  <p class="sub">The default shell module will take its place.</p>
+  <div class="row" style="justify-content:flex-end"><button class="btn se" data-close>Cancel</button><button class="btn inv se" data-close>Remove</button></div>
+</div></div>
+<div class="scrim sheet" id="sheet"><div class="panel se" data-r="56" role="dialog" aria-modal="true" aria-label="Share device">
+  <p style="font-size:20px">Share device</p>
+  <button class="btn wide se" data-close>Copy link</button>
+  <button class="btn wide se" data-close>Nearby share</button>
+  <button class="btn pri wide se" data-close>Done</button>
+</div></div>
+<div id="toast" class="se" role="status">Settings saved</div>
+
+<script src="kit.js"></script>
+<script src="gallery.js"></script></body></html>

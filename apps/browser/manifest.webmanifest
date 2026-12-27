@@ -1,0 +1,19 @@
+{
+  "id": "browser",
+  "name": "Browser",
+  "short_name": "Browser",
+  "description": "WebKit browser with search, tabs, bookmarks and history.",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "capabilities": [],
+  "theme_color": "#38BDF8",
+  "background_color": "#0A0B0F",
+  "category": "internet",
+  "system_app": false
+}

@@ -1,0 +1,7 @@
+{
+  "id": "keyboard",
+  "name": "Redfin Keyboard",
+  "category": "input-method",
+  "system_app": true,
+  "start_url": "/input.js"
+}

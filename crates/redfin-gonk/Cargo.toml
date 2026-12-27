@@ -1,0 +1,20 @@
+[package]
+name = "redfin-gonk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "redfin_gonk"
+path = "src/lib.rs"
+
+[[bin]]
+name = "redfin-gonk"
+path = "src/main.rs"
+
+[dependencies]
+redfin-sdk = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+libc = { workspace = true }
+thiserror = { workspace = true }

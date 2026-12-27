@@ -1,0 +1,176 @@
+name = "Xiaomi Redmi 6A"
+codename = "cactus"
+arch = "arm64"
+soc = "mt6761"
+ram_mb = 2048
+zram_mb = 1024
+low_memory = false
+
+[display]
+width = 720
+height = 1440
+density = 320
+backend = "fbdev"
+fb_paths = ["/dev/fb0", "/dev/graphics/fb0"]
+
+[boot]
+format = "android-v2"
+base = 0x40078000
+page_size = 2048
+kernel_offset = 0x00008000
+ramdisk_offset = 0x11a88000
+second_offset = 0x00e88000
+tags_offset = 0x07808000
+dtb_offset = 0x07808000
+header_version = 2
+cmdline = "bootopt=64S3,32N2,64N2 console=tty0 enforcing=0 androidboot.hardware=mt6765 androidboot.selinux=permissive kpti=off printk.devkmsg=on loglevel=7 firmware_class.path=/vendor_fw/firmware rdinit=/init redfin.target=cactus"
+
+[storage]
+root_devices = ["/dev/mmcblk0p36", "/dev/block/platform/bootdevice/by-name/system"]
+data_devices = ["/dev/mmcblk0p39", "/dev/block/platform/bootdevice/by-name/userdata"]
+firmware_path = "/vendor_fw/firmware"
+system_size_mb = 1536
+userdata_size_mb = 1024
+
+[[storage.ro_mounts]]
+source_devices = ["/dev/mmcblk0p35", "/dev/block/platform/bootdevice/by-name/vendor"]
+target = "/vendor_fw"
+fstype = "ext4"
+options = "ro"
+required = true
+
+[[storage.ro_mounts]]
+source_devices = ["/dev/mmcblk0p7", "/dev/block/platform/bootdevice/by-name/nvdata"]
+target = "/mnt/vendor/nvdata"
+fstype = "ext4"
+options = "ro"
+required = true
+
+[[storage.ro_mounts]]
+source_devices = ["/dev/mmcblk0p6", "/dev/block/platform/bootdevice/by-name/nvcfg"]
+target = "/mnt/vendor/nvcfg"
+fstype = "ext4"
+options = "ro"
+required = true
+
+[[storage.ro_mounts]]
+source_devices = ["/dev/mmcblk0p9", "/dev/block/platform/bootdevice/by-name/protect1"]
+target = "/mnt/vendor/protect_f"
+fstype = "ext4"
+options = "ro"
+required = true
+
+[[storage.ro_mounts]]
+source_devices = ["/dev/mmcblk0p10", "/dev/block/platform/bootdevice/by-name/protect2"]
+target = "/mnt/vendor/protect_s"
+fstype = "ext4"
+options = "ro"
+required = true
+
+[[storage.rw_mounts]]
+source_devices = ["/dev/mmcblk0p38", "/dev/block/platform/bootdevice/by-name/cache"]
+target = "/cache"
+fstype = "ext4"
+options = "noatime,nosuid,nodev"
+required = false
+
+[usb]
+enabled = true
+vendor_id = "0x1d6b"
+product_id = "0x0104"
+manufacturer = "ProjectRedfin"
+product = "Redfin-cactus"
+gadget_ip = "172.16.42.1"
+host_ip = "172.16.42.2"
+enable_acm = true
+debug_shell = true
+debug_port = 2222
+
+[wifi]
+enabled = true
+driver = "mtk-consys-wmt"
+interface = "wlan0"
+nvram_path = "/mnt/vendor/nvdata/APCFG/APRDEB/WIFI"
+firmware_dir = "/vendor_fw/firmware"
+wpa_ctrl_dir = "/run/wpa_supplicant"
+
+[modem]
+enabled = true
+driver = "mtk-ccci"
+device_path = "/dev/ttyC0"
+nv_overlay_dir = "/data/nvram_overlay"
+nvdata_ro = "/mnt/vendor/nvdata"
+nvcfg_ro = "/mnt/vendor/nvcfg"
+protect_f_ro = "/mnt/vendor/protect_f"
+protect_s_ro = "/mnt/vendor/protect_s"
+
+[audio]
+enabled = true
+card = 0
+playback_device = 0
+capture_device = 1
+sample_rate = 44100
+period_size = 1024
+period_count = 4
+
+[[audio.mixer_routes]]
+name = "speaker"
+controls = [
+    { name = "Ext_Speaker_Amp_Switch", value = "Off" },
+    { name = "Speaker_Amp_Switch", value = "Off" },
+    { name = "Audio_Amp_L_Switch", value = "Off" },
+    { name = "Audio_Amp_R_Switch", value = "Off" },
+    { name = "Voice_Amp_Switch", value = "Off" },
+    { name = "Audio_Speaker_class_Switch", value = "CLASSAB" },
+    { name = "Lineout_PGAL_GAIN", value = "0Db" },
+    { name = "Lineout_PGAR_GAIN", value = "0Db" },
+    { name = "Speaker_Amp_Switch", value = "On" },
+    { name = "Ext_Speaker_Amp_Switch", value = "On" },
+]
+
+[[audio.mixer_routes]]
+name = "headset"
+controls = [
+    { name = "Ext_Speaker_Amp_Switch", value = "Off" },
+    { name = "Speaker_Amp_Switch", value = "Off" },
+    { name = "Audio_Amp_L_Switch", value = "Off" },
+    { name = "Audio_Amp_R_Switch", value = "Off" },
+    { name = "Voice_Amp_Switch", value = "Off" },
+    { name = "Headset_PGAL_GAIN", value = "0Db" },
+    { name = "Headset_PGAR_GAIN", value = "0Db" },
+    { name = "Audio_Amp_L_Switch", value = "On" },
+    { name = "Audio_Amp_R_Switch", value = "On" },
+]
+
+[[audio.mixer_routes]]
+name = "earpiece"
+controls = [
+    { name = "Ext_Speaker_Amp_Switch", value = "Off" },
+    { name = "Speaker_Amp_Switch", value = "Off" },
+    { name = "Audio_Amp_L_Switch", value = "Off" },
+    { name = "Audio_Amp_R_Switch", value = "Off" },
+    { name = "Voice_Amp_Switch", value = "Off" },
+    { name = "Handset_PGA_GAIN", value = "0Db" },
+    { name = "Voice_Amp_Switch", value = "On" },
+]
+
+[[audio.mixer_routes]]
+name = "mic_on"
+controls = [
+    { name = "Audio_MicSource1_Setting", value = "ADC1" },
+    { name = "Audio_ADC_1_Switch", value = "On" },
+    { name = "Audio_ADC_2_Switch", value = "On" },
+    { name = "Audio_Preamp1_Switch", value = "IN_ADC1" },
+    { name = "Audio_Preamp2_Switch", value = "IN_ADC1" },
+    { name = "Audio_PGA1_Setting", value = "18Db" },
+    { name = "Audio_PGA2_Setting", value = "18Db" },
+]
+
+[[audio.mixer_routes]]
+name = "mic_off"
+controls = [
+    { name = "Audio_Preamp1_Switch", value = "OPEN" },
+    { name = "Audio_Preamp2_Switch", value = "OPEN" },
+    { name = "Audio_ADC_1_Switch", value = "Off" },
+    { name = "Audio_ADC_2_Switch", value = "Off" },
+]

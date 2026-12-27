@@ -1,0 +1,23 @@
+service modules "org.redfin.modules" capability "modules.manage" {
+  struct ModuleInfo {
+    id: String,
+    name: String,
+    version: String,
+    kind: String,
+    enabled: bool,
+    running: bool,
+    pid: Option<u32>,
+    provides: Vec<String>,
+    requires: Vec<String>,
+    capabilities: Vec<String>
+  }
+
+  method list() -> Vec<ModuleInfo>
+  method get(id: String) -> Option<ModuleInfo>
+  method start(id: String) -> bool
+  method stop(id: String) -> bool
+  method restart(id: String) -> bool
+  method set_enabled(id: String, enabled: bool) -> bool
+
+  event state_changed(module: ModuleInfo)
+}

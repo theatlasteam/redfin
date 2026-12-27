@@ -1,0 +1,111 @@
+# Project Redfin kernel config fragment for Redmi 6A (cactus / certus) Linux 4.9.337
+# Layered on top of arch/arm64/configs/certus_defconfig.
+# Targets a pure 64-bit Rust/WPE userspace without legacy 32-bit Android Binder or Logger.
+
+# Device nodes, namespaces & sandboxing
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y
+CONFIG_NAMESPACES=y
+CONFIG_UTS_NS=y
+CONFIG_IPC_NS=y
+CONFIG_USER_NS=y
+CONFIG_PID_NS=y
+CONFIG_NET_NS=y
+CONFIG_SECCOMP=y
+CONFIG_SECCOMP_FILTER=y
+
+# Memory, tmpfs, swap & filesystems
+CONFIG_TMPFS=y
+CONFIG_TMPFS_XATTR=y
+CONFIG_TMPFS_POSIX_ACL=y
+CONFIG_SHMEM=y
+CONFIG_ZRAM=y
+CONFIG_SWAP=y
+CONFIG_OVERLAY_FS=y
+CONFIG_EXT4_FS=y
+CONFIG_EXT4_FS_SECURITY=y
+CONFIG_EXT4_FS_POSIX_ACL=y
+CONFIG_FUSE_FS=y
+CONFIG_SYSVIPC=y
+CONFIG_TUN=y
+CONFIG_BLK_DEV_LOOP=y
+
+# Control groups
+CONFIG_CGROUPS=y
+CONFIG_CGROUP_CPUACCT=y
+CONFIG_CGROUP_SCHED=y
+CONFIG_RT_GROUP_SCHED=y
+CONFIG_CPUSETS=y
+CONFIG_CGROUP_FREEZER=y
+
+# USB ConfigFS gadget (RNDIS + ACM + FunctionFS)
+CONFIG_USB_CONFIGFS=y
+CONFIG_USB_CONFIGFS_RNDIS=y
+CONFIG_USB_CONFIGFS_ACM=y
+CONFIG_USB_CONFIGFS_F_FS=y
+CONFIG_USB_F_FS=y
+
+# Disable legacy 32-bit Android Binder IPC & Logger; disable paranoid network
+# CONFIG_ANDROID_BINDER_IPC_32BIT is not set
+# CONFIG_ANDROID_LOGGER is not set
+# CONFIG_ANDROID_PARANOID_NETWORK is not set
+
+# SELinux (allow permissive bringup & bootparam)
+CONFIG_SECURITY_SELINUX=y
+CONFIG_SECURITY_SELINUX_DEVELOP=y
+CONFIG_SECURITY_SELINUX_BOOTPARAM=y
+CONFIG_DEFAULT_SECURITY_SELINUX=y
+CONFIG_SECURITY_NETWORK=y
+
+# Runtime config inspection & ramoops crash logs
+CONFIG_IKCONFIG=y
+CONFIG_IKCONFIG_PROC=y
+CONFIG_PSTORE=y
+CONFIG_PSTORE_CONSOLE=y
+CONFIG_PSTORE_RAM=y
+
+# Disable LTO for reliable GCC 7.5 builds
+# CONFIG_LTO is not set
+CONFIG_LTO_NONE=y
+# CONFIG_LTO_CLANG is not set
+
+# Preserve certus hardware/cmdline/DTB/LCM configuration from certus_defconfig
+CONFIG_CMDLINE="root=/dev/ram"
+CONFIG_CMDLINE_BOOTLOADER_FILTER="skip_initramfs ro rootwait init= root="
+CONFIG_CMDLINE_EXTEND=y
+CONFIG_ARCH_MTK_PROJECT="certus"
+CONFIG_MTK_DTBO_FEATURE=y
+CONFIG_CUSTOM_KERNEL_LCM="hx8394f_hd720_dsi_vdo_tianma ili9881c_hdp_dsi_vdo_ilitek_rt5081_boe ili9881c_hdp_dsi_vdo_ilitek_rt5081_ebbg"
+CONFIG_MTK_FB=y
+CONFIG_LCM_HEIGHT="1440"
+CONFIG_LCM_WIDTH="720"
+CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE=y
+CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES="mediatek/mt6765"
+
+# Legacy Pie LK bootloader compatibility for ram_console / pstore / minirdump
+CONFIG_MTK_RAM_CONSOLE=y
+CONFIG_MTK_RAM_CONSOLE_LEGACY_BOOTLOADER=y
+CONFIG_MTK_RAM_CONSOLE_USING_SRAM=y
+# CONFIG_MTK_RAM_CONSOLE_USING_DRAM is not set
+CONFIG_MTK_RAM_CONSOLE_SRAM_ADDR=0x0010DC00
+CONFIG_MTK_RAM_CONSOLE_SRAM_SIZE=0x800
+CONFIG_MTK_RAM_CONSOLE_PSTORE_ADDR=0x47C90000
+CONFIG_MTK_RAM_CONSOLE_PSTORE_SIZE=0xe0000
+CONFIG_MTK_RAM_CONSOLE_MRDUMP_ADDR=0x47D70000
+CONFIG_MTK_RAM_CONSOLE_MRDUMP_SIZE=0x10000
+# CONFIG_MTK_AVB20_SUPPORT is not set
+
+# In-kernel GM3.0 fuel gauge (reports real capacity without fuelgauged daemon)
+CONFIG_MTK_BATTERY_KERNEL_FG=y
+
+# Built-in MT6765 CONSYS Wi-Fi (wmt_drv + wmt_chrdev_wifi + wlan_drv_gen4m)
+CONFIG_MTK_COMBO=y
+CONFIG_MTK_COMBO_CHIP_CONSYS_6765=y
+CONFIG_MTK_COMBO_WIFI=y
+# CONFIG_MTK_COMBO_BT is not set
+# CONFIG_MTK_COMBO_GPS is not set
+# CONFIG_MTK_FMRADIO is not set
+
+# Load firmware directly from /vendor_fw/firmware without ueventd fallback
+# (prevents 60s stalls when optional files like WMT_STEP.cfg are absent).
+# CONFIG_FW_LOADER_USER_HELPER_FALLBACK is not set

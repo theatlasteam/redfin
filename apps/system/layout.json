@@ -1,0 +1,4 @@
+{
+  "dock": ["dialer", "messages", "camera", "music"],
+  "pages": [["calendar", "photos", "clock", "weather", "notes", "calc", "files", "settings"], ["compass", "browser"]]
+}

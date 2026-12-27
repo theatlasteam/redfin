@@ -1,0 +1,18 @@
+[package]
+name = "redfin-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "redfin-runtime"
+path = "src/main.rs"
+
+[dependencies]
+redfin-sdk.workspace = true
+redfin-compositor.workspace = true
+redfin-gonk.workspace = true
+libloading.workspace = true
+libc.workspace = true
+thiserror.workspace = true
+serde_json.workspace = true

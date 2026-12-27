@@ -1,0 +1,19 @@
+[package]
+name = "redfin-bus"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "redfin_bus"
+path = "src/lib.rs"
+
+[[bin]]
+name = "redfin-bus"
+path = "src/main.rs"
+
+[dependencies]
+redfin-sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,496 @@
+:root {
+  --bg: #0A0B0F;
+  --card: #12141C;
+  --card-2: #171A24;
+  --border: rgba(255, 255, 255, 0.09);
+  --text: #F4F5F7;
+  --muted: #9CA3AF;
+  --accent: #E11D48;
+  --accent-2: #FF5E3A;
+  --ok: #34D399;
+  --warn: #FBBF24;
+  --danger: #F87171;
+  --font: "Medeo Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --weight-regular: 300;
+  --weight-bold: 400;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-weight: var(--weight-regular);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  background: var(--bg);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.mono {
+  font-family: "DejaVu Sans Mono", ui-monospace, monospace;
+}
+
+.dialer {
+  max-width: 560px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 12px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Header */
+.status-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+
+.st-op {
+  font-weight: 400;
+}
+
+.st-meta {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.st-sep {
+  color: rgba(255, 255, 255, 0.25);
+}
+
+.sig-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.sig-bars span {
+  width: 3px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.sig-bars .b1 { height: 4px; }
+.sig-bars .b2 { height: 6px; }
+.sig-bars .b3 { height: 9px; }
+.sig-bars .b4 { height: 12px; }
+
+.sig-bars.bars-1 .b1,
+.sig-bars.bars-2 .b1, .sig-bars.bars-2 .b2,
+.sig-bars.bars-3 .b1, .sig-bars.bars-3 .b2, .sig-bars.bars-3 .b3,
+.sig-bars.bars-4 .b1, .sig-bars.bars-4 .b2, .sig-bars.bars-4 .b3, .sig-bars.bars-4 .b4 {
+  background: var(--ok);
+}
+
+.mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.mode-tab {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.mode-tab.active {
+  background: linear-gradient(135deg, #34d399, #059669);
+  border-color: transparent;
+  color: #fff;
+}
+
+.unread-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+}
+
+.feedback {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(20, 24, 34, 0.96);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ok);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.feedback.warn { border-left-color: var(--warn); }
+.feedback.danger { border-left-color: var(--danger); }
+
+.panel {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.panel.active {
+  display: flex;
+}
+
+/* Active Call Banner */
+.call-card {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.48);
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.call-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.call-state {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ok);
+  font-weight: 400;
+}
+
+.call-number {
+  font-size: 20px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.call-timer {
+  font-size: 18px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.call-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.call-btn {
+  flex: 1 1 80px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.call-btn.active {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.call-btn.ok {
+  background: var(--ok);
+  border-color: transparent;
+  color: #062118;
+}
+
+.call-btn.hangup {
+  background: var(--danger);
+  border-color: transparent;
+  color: #fff;
+}
+
+/* Number Display */
+.number-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 6px 8px 6px 14px;
+}
+
+.number-display {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: clamp(22px, 6.5vw, 30px);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.number-display:focus {
+  outline: none;
+}
+
+.bs-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.bs-btn:active {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Keypad */
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: auto;
+}
+
+.key {
+  min-height: 60px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--font);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.key:active {
+  transform: scale(0.96);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.key strong {
+  font-size: 24px;
+  line-height: 1.05;
+}
+
+.key span {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* Call CTA */
+.cta-row {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+.dial-btn {
+  width: 100%;
+  max-width: 240px;
+  min-height: 54px;
+  border-radius: 999px;
+  border: 0;
+  background: linear-gradient(135deg, #34d399, #059669);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 16px;
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 10px 24px rgba(5, 150, 105, 0.35);
+  cursor: pointer;
+}
+
+.dial-btn.hangup {
+  background: linear-gradient(135deg, #f87171, #dc2626);
+  box-shadow: 0 10px 24px rgba(220, 38, 38, 0.35);
+}
+
+.dial-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* SMS */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card-2);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 68px;
+}
+
+.btn-row {
+  display: flex;
+  gap: 8px;
+}
+
+.btn {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.btn.primary {
+  background: linear-gradient(135deg, #34d399, #059669);
+  border-color: transparent;
+  color: #fff;
+}
+
+.sms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sms-item {
+  background: var(--card-2);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sms-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sms-sender {
+  font-size: 13px;
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ok);
+}
+
+.sms-time {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.sms-body {
+  font-size: 13px;
+  color: #e5eaf4;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.empty {
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+  padding: 12px 4px;
+}

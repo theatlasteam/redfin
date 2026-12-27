@@ -1,0 +1,29 @@
+/* Adapt the separately packaged apps without replacing their SDK-backed controls. */
+:root {
+  --bg-page:var(--bg); --bg-surface:var(--surface); --bg-elevated:var(--fill);
+  --card:var(--surface); --card-2:var(--fill); --card-hover:var(--fill); --surface-strong:var(--fill);
+  --text-primary:var(--text); --text-secondary:var(--sub); --text-muted:var(--sub); --muted:var(--sub);
+  --border:#8883; --hairline:var(--border); --hairline-focus:var(--accent);
+  --accent-start:var(--accent); --accent-end:var(--accent); --accent-solid:var(--accent); --accent-2:var(--accent);
+}
+body, .app, .browser, .dialer, .screen { background:var(--bg); color:var(--text) }
+.topbar,.tabs,.toolbar,.bookmarks {background:var(--bg);color:var(--text)}
+.shade-card,.shade-tile,.pill-btn {background:var(--fill);color:var(--text);border-radius:22px}
+.pill-btn.primary {background:var(--accent);color:var(--on)}
+.card,.dialog-panel,.summary-list,.hero-card,.info-card,.status-card,.mod-card,.choice-list {
+  background:var(--surface); border:0; border-radius:28px; box-shadow:none;
+}
+.btn,.key,.btn-primary,.dialog-btn,.dial-btn,.go-btn,.action-btn,.key-btn,.chip {
+  border-radius:18px; transition:transform .25s var(--ov); box-shadow:none;
+}
+button:active {transform:scale(.94)}
+.btn.primary,.btn-primary,.dial-btn,.go-btn,.tab.active,.mode-tab.active {background:var(--accent);color:var(--on)}
+.input,.textarea,.url-input,.select-trigger,.text-input,.segmented,.mode-tabs {
+  background:var(--fill);color:var(--text);border:0;border-radius:18px;
+}
+input:focus,textarea:focus {background:var(--fill2)}
+.toggle-track,.switch {width:68px;height:30px}
+.toggle-track,.switch .slider {background:var(--fill2);border:0}
+.toggle-thumb,.switch .slider::before {width:40px;height:24px;border-radius:999px;background:white;transition:transform .3s var(--ov)}
+.choice-row.selected .toggle-thumb {transform:translateX(22px)}
+.choice-row.selected,.seg-btn.active {background:var(--fill2);color:var(--text)}

@@ -1,0 +1,25 @@
+service apps "org.redfin.apps" capability "apps.manage" {
+  struct AppInfo {
+    id: String,
+    name: String,
+    short_name: Option<String>,
+    description: Option<String>,
+    origin: String,
+    start_url: String,
+    category: Option<String>,
+    theme_color: Option<String>,
+    background_color: Option<String>,
+    system_app: bool,
+    capabilities: Vec<String>
+  }
+
+  method list() -> Vec<AppInfo>
+  method get(id: String) -> Option<AppInfo>
+  method launch(id: String) -> bool
+  method install(path: String) -> AppInfo
+  method uninstall(id: String) -> bool
+
+  event installed(app: AppInfo)
+  event uninstalled(id: String)
+  event launched(id: String)
+}

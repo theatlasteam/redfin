@@ -1,0 +1,41 @@
+service modem "org.redfin.modem" capability "modem" {
+  struct ModemStatus {
+    enabled: bool,
+    driver: String,
+    sim_state: String,
+    registration: String,
+    operator_name: Option<String>,
+    network_type: String,
+    signal_bars: u32,
+    imei: Option<String>
+  }
+
+  struct CallInfo {
+    id: String,
+    number: String,
+    direction: String,
+    state: String,
+    duration_sec: u32
+  }
+
+  struct SmsMessage {
+    id: String,
+    sender: String,
+    body: String,
+    timestamp: u64,
+    read: bool
+  }
+
+  method get_status() -> ModemStatus
+  method set_radio_enabled(enabled: bool) -> bool
+  method dial(number: String) -> CallInfo
+  method answer(call_id: String) -> bool
+  method hangup(call_id: String) -> bool
+  method list_calls() -> Vec<CallInfo>
+  method send_sms(to: String, body: String) -> bool
+  method list_sms() -> Vec<SmsMessage>
+
+  event status_changed(status: ModemStatus)
+  event call_state_changed(call: CallInfo)
+  event sms_received(message: SmsMessage)
+}

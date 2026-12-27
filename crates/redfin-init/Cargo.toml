@@ -1,0 +1,20 @@
+[package]
+name = "redfin-init"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "redfin_init"
+path = "src/lib.rs"
+
+[[bin]]
+name = "redfin-init"
+path = "src/main.rs"
+
+[dependencies]
+redfin-sdk.workspace = true
+libc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true

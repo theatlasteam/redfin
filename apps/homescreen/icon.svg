@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Home">
+  <defs>
+    <linearGradient id="homeIconGrad" gradientUnits="userSpaceOnUse" x1="48" y1="48" x2="120" y2="120">
+      <stop offset="0%" stop-color="#FF5E3A" />
+      <stop offset="100%" stop-color="#E11D48" />
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="#0A0B0F" />
+  <rect x="3" y="3" width="250" height="250" rx="53" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="3" />
+  <rect x="52" y="52" width="64" height="64" rx="16" fill="url(#homeIconGrad)" />
+  <rect x="140" y="52" width="64" height="64" rx="16" fill="#171A24" stroke="rgba(255,255,255,0.12)" stroke-width="3" />
+  <rect x="52" y="140" width="64" height="64" rx="16" fill="#171A24" stroke="rgba(255,255,255,0.12)" stroke-width="3" />
+  <rect x="140" y="140" width="64" height="64" rx="16" fill="#12141C" stroke="rgba(255,255,255,0.09)" stroke-width="3" />
+</svg>

@@ -1,0 +1,28 @@
+service wifi "org.redfin.wifi" capability "wifi" {
+  struct WifiNetwork {
+    ssid: String,
+    bssid: String,
+    frequency_mhz: u32,
+    signal_dbm: i32,
+    security: String,
+    connected: bool
+  }
+
+  struct WifiStatus {
+    enabled: bool,
+    state: String,
+    interface: String,
+    ssid: Option<String>,
+    ip_address: Option<String>,
+    signal_dbm: Option<i32>
+  }
+
+  method get_status() -> WifiStatus
+  method set_enabled(enabled: bool) -> bool
+  method scan() -> Vec<WifiNetwork>
+  method connect(ssid: String, psk: Option<String>) -> bool
+  method disconnect() -> bool
+
+  event status_changed(status: WifiStatus)
+  event scan_results(networks: Vec<WifiNetwork>)
+}

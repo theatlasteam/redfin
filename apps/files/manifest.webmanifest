@@ -1,0 +1,13 @@
+{
+  "id": "files",
+  "name": "Files",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ],
+  "category": "application"
+}

@@ -1,0 +1,48 @@
+:root {--elev:var(--fill);--a1:var(--accent);--a2:var(--accent);--line:#8883}
+#home,#lock,#status,#drawer,#auth .key {color:white}
+.light #drawer {background:var(--bg);color:var(--text)}
+.light .grab {background:#8888}
+.gesture:after {background:var(--text)}
+.light #device:has(.win:not(.closing)):has(#lock[style*="display: none"]) #status {color:var(--text);text-shadow:none}
+#status svg {fill:currentColor}
+#status svg rect[stroke] {stroke:currentColor}
+#status svg rect[fill="#fff"] {fill:currentColor}
+.app,#shade {color:var(--text)}
+.card,#shade {background:var(--surface);border:0}
+.card {border-radius:26px;padding:16px}
+.body>h2 {font-size:36px;letter-spacing:-.035em}
+.body>* {flex-shrink:0}
+.pill,.key,.field {background:var(--fill);border:none;color:var(--text);border-radius:18px}
+.pill {min-height:46px;transition:transform .25s var(--ov)}
+.pill.pri,.pill.on,.key.on,.key.op {color:var(--on);background:var(--accent)}
+.key.fn,.field:focus {background:var(--fill2)}
+.field {height:54px;padding:0 20px}
+.field::placeholder {color:var(--sub)}
+.seg {gap:0;display:grid}
+.seg button {min-width:0;line-height:1.15}
+.row {flex-wrap:nowrap}
+.row+.row {border-top:1px solid var(--line)}
+.card .between {min-height:56px}
+#swatches {gap:8px;justify-content:flex-start;flex-wrap:wrap}
+.tile {border-radius:24px;padding:0 14px;gap:8px}
+#shade {padding:40px 16px 8px}
+#bright {margin-top:6px}
+#kit-preview {width:100%;flex:1;min-height:0;border:0}
+/* The CPU profile avoids sampling the layers behind moving windows. */
+.fast :is(#lock,#shade,#drawer,#dock,.widget) {-webkit-backdrop-filter:none;backdrop-filter:none}
+.fast #drawer {background:#101013fa}
+.fast #lock {background:linear-gradient(#08090d66,#08090d99),var(--wallpaper)}
+.fast .widget {background:#141416bc}
+.fast .ic {filter:none}
+.fast .hint,.fast .rise {animation:none}
+.fast .win {contain:layout paint;width:100%!important;height:100%!important;transform-origin:0 0;will-change:transform}
+.fast .win .app {transform:none!important}
+.fast #wall,.fast #home {transform:none!important}
+.fast #device.night:after {content:'';position:absolute;inset:0;background:#ff8c0022;pointer-events:none;z-index:41}
+@media(prefers-reduced-motion:reduce){.rise,.hint{animation:none}}
+.ic img,.art img {display:block;width:100%;height:100%;object-fit:contain}
+.app-frame {display:block;flex:1;min-height:0;width:100%;border:0;margin-bottom:44px}
+.app-active :is(#home,#drawer),.app-active :is(#home,#drawer) * {pointer-events:none!important}
+#device>.gesture {z-index:8}
+#device[data-shape="circle"] :is(.ic,.art) img {border-radius:50%}
+#device[data-shape="rounded"] :is(.ic,.art) img {border-radius:24%}

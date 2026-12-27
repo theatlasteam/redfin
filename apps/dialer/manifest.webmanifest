@@ -1,0 +1,22 @@
+{
+  "id": "dialer",
+  "name": "Dialer",
+  "short_name": "Dialer",
+  "description": "FFOS / KaiOS-inspired cellular phone keypad, active call controls, and SMS messaging app.",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "capabilities": [
+    "modem",
+    "audio"
+  ],
+  "theme_color": "#34D399",
+  "background_color": "#0A0B0F",
+  "category": "communication",
+  "system_app": false
+}

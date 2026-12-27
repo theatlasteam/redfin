@@ -1,0 +1,15 @@
+[package]
+name = "redfin-compositor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "redfin_compositor"
+path = "src/lib.rs"
+
+[dependencies]
+redfin-sdk.workspace = true
+libc.workspace = true
+thiserror.workspace = true
+flate2.workspace = true

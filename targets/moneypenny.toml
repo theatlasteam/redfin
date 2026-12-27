@@ -1,0 +1,64 @@
+name = "Nokia Lumia 630"
+codename = "moneypenny"
+arch = "armhf"
+soc = "msm8226"
+ram_mb = 512
+zram_mb = 384
+low_memory = true
+
+[display]
+width = 480
+height = 854
+density = 218
+backend = "fbdev"
+fb_paths = ["/dev/fb0"]
+
+[boot]
+format = "lk2nd"
+base = 0x00000000
+page_size = 2048
+kernel_offset = 0x00008000
+ramdisk_offset = 0x02000000
+second_offset = 0x00f00000
+tags_offset = 0x01e00000
+dtb_offset = 0x01e00000
+header_version = 0
+cmdline = "console=tty0 rdinit=/init redfin.target=moneypenny"
+
+[storage]
+root_devices = ["/dev/mmcblk0p27"]
+data_devices = ["/dev/mmcblk0p28"]
+system_size_mb = 1024
+userdata_size_mb = 512
+
+[usb]
+enabled = true
+vendor_id = "0x1d6b"
+product_id = "0x0104"
+manufacturer = "ProjectRedfin"
+product = "Redfin-moneypenny"
+gadget_ip = "172.16.42.1"
+host_ip = "172.16.42.2"
+enable_acm = true
+debug_shell = true
+debug_port = 2222
+
+[wifi]
+enabled = true
+driver = "generic"
+interface = "wlan0"
+wpa_ctrl_dir = "/run/wpa_supplicant"
+
+[modem]
+enabled = true
+driver = "qmi"
+device_path = "/dev/cdc-wdm0"
+
+[audio]
+enabled = true
+card = 0
+playback_device = 0
+capture_device = 0
+sample_rate = 48000
+period_size = 1024
+period_count = 4

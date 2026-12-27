@@ -1,0 +1,29 @@
+{
+  "id": "settings",
+  "name": "Settings",
+  "short_name": "Settings",
+  "description": "Configure Wi-Fi, cellular, display & power, audio, modular OS services, and Redfin system preferences.",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "capabilities": [
+    "power",
+    "power.reboot",
+    "wifi",
+    "modem",
+    "audio",
+    "settings.read",
+    "settings.write",
+    "modules.manage",
+    "apps.manage"
+  ],
+  "theme_color": "#E11D48",
+  "background_color": "#0A0B0F",
+  "category": "system",
+  "system_app": true
+}

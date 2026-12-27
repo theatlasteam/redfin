@@ -1,0 +1,8 @@
+target/
+build/
+artifacts/
+*.img
+*.deb
+
+# Optional local fonts; redistribution permission has not been verified.
+/apps/setup/fonts/*.woff2

@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0B0F">
+  <title>Settings · Project Redfin</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="/apps/setup/fonts/medeo.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/apps/system/tokens.css">
+  <link rel="stylesheet" href="/apps/system/native.css">
+  <script src="/apps/system/theme.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="back-btn" class="icon-btn" type="button" aria-label="Back">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <div>
+          <h1 class="title">Settings</h1>
+          <div id="subtitle" class="subtitle">Project Redfin</div>
+        </div>
+      </div>
+      <span id="conn-pill" class="conn-pill offline">
+        <span class="dot"></span>
+        <span id="conn-text">Offline</span>
+      </span>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Settings sections">
+      <button class="tab active" data-tab="wifi" role="tab" type="button">Wi-Fi</button>
+      <button class="tab" data-tab="cellular" role="tab" type="button">Cellular</button>
+      <button class="tab" data-tab="power" role="tab" type="button">Power</button>
+      <button class="tab" data-tab="audio" role="tab" type="button">Audio</button>
+      <button class="tab" data-tab="modules" role="tab" type="button">Modules</button>
+      <button class="tab" data-tab="about" role="tab" type="button">About</button>
+    </nav>
+
+    <div id="feedback" class="feedback hidden" role="status"></div>
+
+    <main class="content">
+      <!-- WI-FI -->
+      <section id="panel-wifi" class="panel active" role="tabpanel">
+        <div class="card">
+          <div class="row">
+            <div>
+              <div class="card-title">Wi-Fi Radio</div>
+              <div id="wifi-state-sub" class="card-sub">Status unavailable</div>
+            </div>
+            <label class="switch" aria-label="Toggle Wi-Fi">
+              <input id="wifi-toggle" type="checkbox">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="kv-grid">
+            <div class="kv"><span>SSID</span><strong id="wifi-ssid">—</strong></div>
+            <div class="kv"><span>IP Address</span><strong id="wifi-ip">—</strong></div>
+            <div class="kv"><span>Interface</span><strong id="wifi-iface">—</strong></div>
+            <div class="kv"><span>Signal</span><strong id="wifi-dbm">—</strong></div>
+          </div>
+          <div class="btn-row">
+            <button id="wifi-scan-btn" class="btn primary" type="button">Scan Networks</button>
+            <button id="wifi-disc-btn" class="btn" type="button">Disconnect</button>
+          </div>
+        </div>
+
+        <div id="wifi-connect-drawer" class="card drawer hidden">
+          <div class="card-title">Connect to <span id="wifi-target-ssid"></span></div>
+          <div id="wifi-target-sec" class="card-sub">Security: Open</div>
+          <div id="wifi-psk-wrap" class="input-group">
+            <input id="wifi-psk-input" class="input" type="password" placeholder="Wi-Fi password (PSK)" autocomplete="off">
+            <button id="wifi-psk-eye" class="btn small" type="button">Show</button>
+          </div>
+          <div class="btn-row">
+            <button id="wifi-connect-confirm" class="btn primary" type="button">Connect</button>
+            <button id="wifi-connect-cancel" class="btn" type="button">Cancel</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="card-title">Available Networks</div>
+            <span id="wifi-net-count" class="badge">0</span>
+          </div>
+          <div id="wifi-list" class="list">
+            <div class="empty">Tap Scan Networks to discover Wi-Fi access points.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CELLULAR -->
+      <section id="panel-cellular" class="panel" role="tabpanel">
+        <div class="card">
+          <div class="row">
+            <div>
+              <div class="card-title">Cellular Radio</div>
+              <div id="cell-sub" class="card-sub">Modem status unavailable</div>
+            </div>
+            <label class="switch" aria-label="Toggle Cellular Radio">
+              <input id="cell-toggle" type="checkbox">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="cell-hero">
+            <div id="cell-bars" class="big-bars bars-0" aria-label="Signal bars">
+              <span class="b1"></span>
+              <span class="b2"></span>
+              <span class="b3"></span>
+              <span class="b4"></span>
+            </div>
+            <div>
+              <div id="cell-operator" class="hero-val">No Operator</div>
+              <div id="cell-reg" class="card-sub">Not registered</div>
+            </div>
+          </div>
+          <div class="kv-grid">
+            <div class="kv"><span>SIM State</span><strong id="cell-sim">—</strong></div>
+            <div class="kv"><span>Network Type</span><strong id="cell-type">—</strong></div>
+            <div class="kv"><span>Driver</span><strong id="cell-driver">—</strong></div>
+            <div class="kv"><span>Signal Bars</span><strong id="cell-bars-text">0 / 4</strong></div>
+            <div class="kv span-2"><span>IMEI</span><strong id="cell-imei" class="mono">—</strong></div>
+          </div>
+          <div class="btn-row">
+            <button id="cell-refresh-btn" class="btn" type="button">Refresh Modem</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- DISPLAY & POWER -->
+      <section id="panel-power" class="panel" role="tabpanel">
+        <div class="card">
+          <div class="row">
+            <div class="card-title">Battery Telemetry</div>
+            <span id="batt-badge" class="badge">—</span>
+          </div>
+          <div class="batt-bar-wrap">
+            <div id="batt-bar-fill" class="batt-bar-fill" style="width: 0%;"></div>
+          </div>
+          <div class="kv-grid">
+            <div class="kv"><span>Level</span><strong id="batt-level">—</strong></div>
+            <div class="kv"><span>Voltage</span><strong id="batt-volt">—</strong></div>
+            <div class="kv"><span>Temperature</span><strong id="batt-temp">—</strong></div>
+            <div class="kv"><span>Status</span><strong id="batt-status">—</strong></div>
+            <div class="kv"><span>Technology</span><strong id="batt-tech">—</strong></div>
+            <div class="kv"><span>Charging</span><strong id="batt-chg">—</strong></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="card-title">Display Backlight</div>
+            <strong id="bright-val" class="mono">--</strong>
+          </div>
+          <input id="bright-slider" class="range" type="range" min="1" max="100" value="70" aria-label="Backlight brightness">
+        </div>
+
+        <div class="card">
+          <div class="card-title">Notification LED &amp; Haptics</div>
+          <div class="btn-grid-4">
+            <button class="btn led-btn red" data-led="red" type="button">Red</button>
+            <button class="btn led-btn green" data-led="green" type="button">Green</button>
+            <button class="btn led-btn blue" data-led="blue" type="button">Blue</button>
+            <button class="btn led-btn off" data-led="off" type="button">Off</button>
+          </div>
+          <div class="btn-row">
+            <button id="vibrate-btn" class="btn" type="button">Vibrate 150ms</button>
+          </div>
+        </div>
+
+        <div class="card danger-zone">
+          <div class="card-title">Power Actions</div>
+          <div class="card-sub">Requires <code>power.reboot</code> capability. Confirmation required.</div>
+          <div class="btn-row">
+            <button id="reboot-btn" class="btn warn" type="button">Reboot</button>
+            <button id="poweroff-btn" class="btn danger" type="button">Power Off</button>
+          </div>
+          <div id="power-confirm" class="confirm-bar hidden">
+            <span id="power-confirm-text">Confirm action?</span>
+            <div class="btn-row">
+              <button id="power-confirm-yes" class="btn danger" type="button">Confirm</button>
+              <button id="power-confirm-no" class="btn" type="button">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AUDIO -->
+      <section id="panel-audio" class="panel" role="tabpanel">
+        <div class="card">
+          <div class="row">
+            <div>
+              <div class="card-title">Output Volume</div>
+              <div class="card-sub">Active audio mixer level</div>
+            </div>
+            <strong id="audio-vol-val" class="mono">--%</strong>
+          </div>
+          <input id="audio-vol-slider" class="range" type="range" min="0" max="100" value="60" aria-label="Volume">
+          <div class="row">
+            <div>
+              <div class="card-title">Mute</div>
+              <div class="card-sub">Silence speaker/headset output</div>
+            </div>
+            <label class="switch" aria-label="Mute audio">
+              <input id="audio-mute-toggle" type="checkbox">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="card-title">Audio Route</div>
+            <span id="audio-headset" class="badge">Headset: unplugged</span>
+          </div>
+          <div class="segmented" role="group" aria-label="Audio output route">
+            <button class="seg-btn" data-route="speaker" type="button">Speaker</button>
+            <button class="seg-btn" data-route="headset" type="button">Headset</button>
+            <button class="seg-btn" data-route="earpiece" type="button">Earpiece</button>
+          </div>
+          <div class="btn-row">
+            <button id="audio-tone-btn" class="btn primary" type="button">Play Test Tone (440 Hz)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODULES -->
+      <section id="panel-modules" class="panel" role="tabpanel">
+        <div class="card">
+          <div class="row">
+            <div>
+              <div class="card-title">Redfin Module Manager</div>
+              <div class="card-sub">Live declarative OS modules from <code>org.redfin.modules</code></div>
+            </div>
+            <button id="mod-refresh-btn" class="btn small" type="button">Refresh</button>
+          </div>
+          <div class="stats-row">
+            <div class="stat"><strong id="mod-total">0</strong><span>Total</span></div>
+            <div class="stat ok"><strong id="mod-running">0</strong><span>Running</span></div>
+            <div class="stat"><strong id="mod-enabled">0</strong><span>Enabled</span></div>
+            <div class="stat muted"><strong id="mod-stopped">0</strong><span>Stopped</span></div>
+          </div>
+          <div id="mod-filters" class="chip-row">
+            <button class="chip active" data-kind="all" type="button">All</button>
+            <button class="chip" data-kind="core" type="button">Core</button>
+            <button class="chip" data-kind="gonk" type="button">Gonk</button>
+            <button class="chip" data-kind="runtime" type="button">Runtime</button>
+            <button class="chip" data-kind="app" type="button">App</button>
+            <button class="chip" data-kind="extension" type="button">Extension</button>
+          </div>
+        </div>
+
+        <div id="mod-list" class="mod-list">
+          <div class="card empty">Loading modules from api-daemon…</div>
+        </div>
+      </section>
+
+      <!-- ABOUT -->
+      <section id="panel-about" class="panel" role="tabpanel">
+        <div class="card about-hero">
+          <svg class="about-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" aria-hidden="true">
+            <defs>
+              <linearGradient id="abFinGrad" gradientUnits="userSpaceOnUse" x1="60" y1="54" x2="196" y2="194">
+                <stop offset="0%" stop-color="#FF5E3A" />
+                <stop offset="50%" stop-color="#E11D48" />
+                <stop offset="100%" stop-color="#881337" />
+              </linearGradient>
+              <filter id="abFinRound" x="-10%" y="-10%" width="120%" height="120%">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="blur" />
+                <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9" result="goo" />
+                <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+              </filter>
+              <clipPath id="abFinMask">
+                <path d="M 62 192 C 74 118, 120 64, 194 56 C 186 118, 166 166, 136 192 Z" />
+              </clipPath>
+            </defs>
+            <rect width="256" height="256" rx="56" fill="#0A0B0F" />
+            <g filter="url(#abFinRound)">
+              <g clip-path="url(#abFinMask)">
+                <rect x="40" y="52" width="170" height="38" fill="url(#abFinGrad)" />
+                <rect x="40" y="102" width="170" height="40" fill="url(#abFinGrad)" />
+                <rect x="40" y="154" width="170" height="42" fill="url(#abFinGrad)" />
+              </g>
+            </g>
+          </svg>
+          <div>
+            <div class="card-title">Project Redfin <span class="badge accent">v0.1.0</span></div>
+            <div class="card-sub">
+              Modular multi-arch mobile OS inspired by Firefox OS &amp; KaiOS 3.0 — Rust <code>api-daemon</code> + SIDL + OSS Gonk + WPE WebKit.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div>
+              <div class="card-title">First-Time Setup</div>
+              <div class="card-sub">Re-run language, Wi-Fi, timezone, privacy, and screen lock setup.</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="run-setup-btn" class="btn primary" type="button">Run Setup Wizard</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="card-title">Accent Theme</div>
+            <span id="accent-name" class="badge">Redfin</span>
+          </div>
+          <div class="swatches">
+            <button class="swatch active" data-accent="#E11D48" data-name="Redfin" style="background:#E11D48" type="button" aria-label="Redfin Crimson"></button>
+            <button class="swatch" data-accent="#FF5E3A" data-name="Ember" style="background:#FF5E3A" type="button" aria-label="Ember Orange"></button>
+            <button class="swatch" data-accent="#38bdf8" data-name="Cyan" style="background:#38bdf8" type="button" aria-label="Signal Cyan"></button>
+            <button class="swatch" data-accent="#34d399" data-name="Emerald" style="background:#34d399" type="button" aria-label="Emerald"></button>
+            <button class="swatch" data-accent="#a78bfa" data-name="Violet" style="background:#a78bfa" type="button" aria-label="Violet"></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="card-title">Live Health (<code>/api/health</code>)</div>
+            <button id="health-refresh-btn" class="btn small" type="button">Reload</button>
+          </div>
+          <pre id="health-json" class="code-box">Fetching /api/health…</pre>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="card-title">Persisted Settings</div>
+            <span id="kv-count" class="badge">0</span>
+          </div>
+          <div id="settings-kv-list" class="list">
+            <div class="empty">No settings loaded yet.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/sdk/core.js"></script>
+  <script src="/sdk/session.js"></script>
+  <script src="/sdk/power.js"></script>
+  <script src="/sdk/wifi.js"></script>
+  <script src="/sdk/modem.js"></script>
+  <script src="/sdk/audio.js"></script>
+  <script src="/sdk/settings.js"></script>
+  <script src="/sdk/modules.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

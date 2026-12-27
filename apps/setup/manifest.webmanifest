@@ -1,0 +1,26 @@
+{
+  "id": "setup",
+  "name": "Redfin Setup",
+  "short_name": "Setup",
+  "description": "First-time setup wizard for Project Redfin.",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "capabilities": [
+    "system",
+    "wifi",
+    "power",
+    "settings.read",
+    "settings.write",
+    "apps.manage"
+  ],
+  "theme_color": "#E11D48",
+  "background_color": "#0A0B0F",
+  "category": "system",
+  "system_app": true
+}

@@ -1,0 +1,13 @@
+{
+  "id": "calendar",
+  "name": "Calendar",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "icon.live.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ],
+  "category": "application"
+}

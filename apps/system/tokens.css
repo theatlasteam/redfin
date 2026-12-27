@@ -1,0 +1,3 @@
+
+:root{--bg:#000;--surface:#141416;--fill:#232326;--fill2:#39393e;--text:#F5F5F7;--sub:#98989F;--accent:#3E82F7;--on:#fff;--ov:cubic-bezier(.34,1.45,.64,1)}
+:root.light{--bg:#F2F2F4;--surface:#fff;--fill:#EDEDF0;--fill2:#D6D6DC;--text:#111114;--sub:#66666E}
