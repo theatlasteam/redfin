@@ -417,109 +417,168 @@ impl Default for HudState {
     }
 }
 
+/// Cubic Bezier helper used for the Redfin fin silhouette.
+fn cubic(p0: (f32, f32), p1: (f32, f32), p2: (f32, f32), p3: (f32, f32), t: f32) -> (f32, f32) {
+    let u = 1.0 - t;
+    let a = u * u * u;
+    let b = 3.0 * u * u * t;
+    let c = 3.0 * u * t * t;
+    let d = t * t * t;
+    (
+        a * p0.0 + b * p1.0 + c * p2.0 + d * p3.0,
+        a * p0.1 + b * p1.1 + c * p2.1 + d * p3.1,
+    )
+}
+
+fn curve_x_at_y(c1: (f32, f32), c2: (f32, f32), p0: (f32, f32), p3: (f32, f32), target_y: f32) -> f32 {
+    let (mut lo, mut hi) = (0.0f32, 1.0f32);
+    let y_start = cubic(p0, c1, c2, p3, 0.0).1;
+    let y_end = cubic(p0, c1, c2, p3, 1.0).1;
+    let increasing = y_end > y_start;
+    for _ in 0..24 {
+        let mid = 0.5 * (lo + hi);
+        let (_, y) = cubic(p0, c1, c2, p3, mid);
+        if (increasing && y < target_y) || (!increasing && y > target_y) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    cubic(p0, c1, c2, p3, 0.5 * (lo + hi)).0
+}
+
+const FIN_LEFT_Y: f32 = 56.0;
+const FIN_RIGHT_Y: f32 = 192.0;
+const FIN_X_MIN: f32 = 62.0;
+const FIN_X_MAX: f32 = 194.0;
+const FIN_TOP: (f32, f32) = (194.0, 56.0);
+const FIN_BOTTOM_LEFT: (f32, f32) = (62.0, 192.0);
+const FIN_BOTTOM_RIGHT: (f32, f32) = (136.0, 192.0);
+
+fn fin_bounds(y: f32) -> (f32, f32) {
+    let left = curve_x_at_y((74.0, 118.0), (120.0, 64.0), FIN_BOTTOM_LEFT, FIN_TOP, y);
+    let right = curve_x_at_y((186.0, 118.0), (166.0, 166.0), FIN_TOP, FIN_BOTTOM_RIGHT, y);
+    (left.min(right), left.max(right))
+}
+
+fn fin_color(x: f32, y: f32) -> Color {
+    let t = (((x - 60.0) * 136.0 + (y - 54.0) * 140.0) / (136.0 * 136.0 + 140.0 * 140.0)).clamp(0.0, 1.0);
+    let (a, b, k) = if t < 0.5 {
+        ((0xFFu8, 0x5Eu8, 0x3Au8), (0xE1u8, 0x1Du8, 0x48u8), t * 2.0)
+    } else {
+        ((0xE1u8, 0x1Du8, 0x48u8), (0x88u8, 0x13u8, 0x37u8), (t - 0.5) * 2.0)
+    };
+    let lerp = |x: u8, y: u8| ((x as f32) + ((y as f32) - (x as f32)) * k).round() as u8;
+    Color::rgb(lerp(a.0, b.0), lerp(a.1, b.1), lerp(a.2, b.2))
+}
+
+/// Render one frame of the boot logo animation. When `elapsed` is negative the
+/// three fin bands are drawn at full scale (static splash/fallback).
+pub fn render_boot_logo_frame(width: u32, height: u32, elapsed: f32) -> Vec<u8> {
+    let mut canvas = Canvas::new(width, height);
+    canvas.fill(Color::OBSIDIAN);
+
+    let min_dim = width.min(height) as f32;
+    let logo_h = (min_dim * 0.36).clamp(150.0, 480.0);
+    let scale = logo_h / (FIN_RIGHT_Y - FIN_LEFT_Y);
+    let center_x = width as f32 * 0.5;
+    let center_y = height as f32 * 0.5;
+    let fin_cx = (FIN_X_MIN + FIN_X_MAX) * 0.5;
+    let fin_cy = (FIN_LEFT_Y + FIN_RIGHT_Y) * 0.5;
+    let to_screen = |vx: f32, vy: f32| -> (f32, f32) {
+        (
+            center_x + (vx - fin_cx) * scale,
+            center_y + (vy - fin_cy) * scale,
+        )
+    };
+
+    // Three horizontal fin bands from the Redfin emblem, each scaling around
+    // its own centre with a staggered wave while booting.
+    let bands = [
+        (56.0f32, 90.0f32, 0.0f32),
+        (102.0f32, 142.0f32, 0.14f32),
+        (154.0f32, 192.0f32, 0.28f32),
+    ];
+    let period = 1.05f32;
+    for (y0, y1, delay) in bands {
+        let band_scale = if elapsed < 0.0 {
+            1.0f32
+        } else {
+            let local = ((elapsed - delay) / period).rem_euclid(1.0);
+            let wave = 0.5 - 0.5 * (local * std::f32::consts::TAU).cos();
+            1.0 - 0.38 * wave
+        };
+        let mid_y = 0.5 * (y0 + y1);
+        let (bl, br) = fin_bounds(mid_y);
+        let band_cx = 0.5 * (bl + br);
+        let band_cy = mid_y;
+
+        let (x0s, y0s) = to_screen(band_cx + (FIN_X_MIN - band_cx) * band_scale, band_cy + (y0 - band_cy) * band_scale);
+        let (x1s, y1s) = to_screen(band_cx + (FIN_X_MAX - band_cx) * band_scale, band_cy + (y1 - band_cy) * band_scale);
+        let px0 = (x0s.floor() as i32 - 1).max(0);
+        let py0 = (y0s.floor() as i32 - 1).max(0);
+        let px1 = (x1s.ceil() as i32 + 1).min(width as i32 - 1);
+        let py1 = (y1s.ceil() as i32 + 1).min(height as i32 - 1);
+        let radius = 8.0f32;
+
+        for py in py0..=py1 {
+            for px in px0..=px1 {
+                let mut acc = (0u32, 0u32, 0u32, 0u32);
+                for sy in 0..2 {
+                    for sx in 0..2 {
+                        let oy = py as f32 + (sx as f32 + 0.5) * 0.5;
+                        let ox = px as f32 + (sy as f32 + 0.5) * 0.5;
+                        let py_v = fin_cy + (oy - center_y) / scale;
+                        let px_v = fin_cx + (ox - center_x) / scale;
+                        let vy = band_cy + (py_v - band_cy) / band_scale;
+                        let vx = band_cx + (px_v - band_cx) / band_scale;
+                        if vy < y0 || vy > y1 || vy < FIN_LEFT_Y || vy > FIN_RIGHT_Y {
+                            continue;
+                        }
+                        let (left, right) = fin_bounds(vy);
+                        let dy = (vy - y0).min(y1 - vy);
+                        let inset = if dy < radius {
+                            radius - (radius * radius - (radius - dy) * (radius - dy)).max(0.0).sqrt()
+                        } else {
+                            0.0
+                        };
+                        if vx >= left + inset && vx <= right - inset {
+                            let c = fin_color(vx, vy);
+                            acc = (
+                                acc.0 + c.r as u32,
+                                acc.1 + c.g as u32,
+                                acc.2 + c.b as u32,
+                                acc.3 + 255,
+                            );
+                        }
+                    }
+                }
+                if acc.3 > 0 {
+                    let n = acc.3 / 255;
+                    let a = (acc.3 / 4) as u8;
+                    let color = Color::rgba(
+                        (acc.0 / n) as u8,
+                        (acc.1 / n) as u8,
+                        (acc.2 / n) as u8,
+                        a,
+                    );
+                    canvas.set_pixel(px, py, color);
+                }
+            }
+        }
+    }
+    canvas.into_bytes()
+}
+
 /// Render the Project Redfin dark obsidian (`#0b0d12`) boot splash as tightly packed RGBA8888.
 pub fn render_boot_splash(
     width: u32,
     height: u32,
-    board_name: &str,
-    codename: &str,
-    status_line: &str,
+    _board_name: &str,
+    _codename: &str,
+    _status_line: &str,
 ) -> Vec<u8> {
-    let mut canvas = Canvas::new(width, height);
-    canvas.fill(Color::OBSIDIAN);
-
-    let w = width as i32;
-    let h = height as i32;
-    let cx = w / 2;
-    let cy = h / 2;
-
-    // Subtle coral-red ambient glow behind the emblem.
-    let glow_r = (w.min(h) / 3).clamp(48, 220);
-    canvas.draw_circle(cx, cy - h / 10, glow_r, Color::CORAL_RED.with_alpha(14));
-    canvas.draw_circle(
-        cx,
-        cy - h / 10,
-        (glow_r * 2) / 3,
-        Color::CORAL_RED.with_alpha(20),
-    );
-
-    // Top accent bar.
-    canvas.fill_rect(0, 0, w, 4.min(h), Color::CORAL_RED);
-
-    // Stylized geometric Redfin emblem.
-    let emblem_size = (w.min(h) / 6).clamp(40, 120);
-    let emblem_cy = cy - h / 8;
-    canvas.fill_round_rect(
-        cx - emblem_size / 2,
-        emblem_cy - emblem_size / 2,
-        emblem_size,
-        emblem_size,
-        emblem_size / 4,
-        Color::SURFACE,
-    );
-    canvas.stroke_round_rect(
-        cx - emblem_size / 2,
-        emblem_cy - emblem_size / 2,
-        emblem_size,
-        emblem_size,
-        emblem_size / 4,
-        Color::CORAL_RED.with_alpha(180),
-    );
-
-    // Inner stylized fin triangle + keel circle.
-    let fin_r = (emblem_size * 28) / 100;
-    canvas.draw_circle(cx, emblem_cy + fin_r / 5, fin_r, Color::CORAL_RED);
-    for row in 0..(fin_r + 6) {
-        let half = ((fin_r + 6 - row) * 3) / 4;
-        if half > 0 {
-            canvas.fill_rect(
-                cx - half / 2,
-                emblem_cy - fin_r - 2 + row,
-                half,
-                1,
-                Color::CORAL_RED,
-            );
-        }
-    }
-    canvas.draw_circle(cx + fin_r / 3, emblem_cy + fin_r / 3, (fin_r / 3).max(4), Color::TEXT_PRIMARY);
-
-    // Title scaled to fit width comfortably.
-    let title = "PROJECT REDFIN";
-    let title_scale = choose_fit_scale(title, w - 32, 3);
-    let title_y = emblem_cy + emblem_size / 2 + 22;
-    canvas.draw_text_centered(cx, title_y, title, Color::TEXT_PRIMARY, title_scale);
-
-    // Board pill.
-    let (_, title_h) = Canvas::measure_text(title, title_scale);
-    let board_label = format!("{board_name}  [{codename}]");
-    let pill_scale = choose_fit_scale(&board_label, w - 64, 2);
-    let (pill_tw, pill_th) = Canvas::measure_text(&board_label, pill_scale);
-    let pill_w = (pill_tw + 28).min(w - 24);
-    let pill_h = pill_th + 14;
-    let pill_x = cx - pill_w / 2;
-    let pill_y = title_y + title_h + 18;
-    canvas.fill_round_rect(pill_x, pill_y, pill_w, pill_h, pill_h / 2, Color::SURFACE);
-    canvas.stroke_round_rect(pill_x, pill_y, pill_w, pill_h, pill_h / 2, Color::BORDER);
-    canvas.draw_text_centered(
-        cx,
-        pill_y + 7,
-        &board_label,
-        Color::TEXT_MUTED,
-        pill_scale,
-    );
-
-    // Thin coral progress accent + live status line near the bottom.
-    let bar_w = (w / 2).clamp(120, 360).min(w - 40);
-    let bar_h = 4;
-    let bar_x = cx - bar_w / 2;
-    let bar_y = (h - 76).max(pill_y + pill_h + 24);
-    canvas.fill_round_rect(bar_x, bar_y, bar_w, bar_h, 2, Color::BORDER);
-    canvas.fill_round_rect(bar_x, bar_y, (bar_w * 3) / 5, bar_h, 2, Color::CORAL_RED);
-
-    let status_scale = choose_fit_scale(status_line, w - 32, 1);
-    canvas.draw_text_centered(cx, bar_y + 14, status_line, Color::TEXT_MUTED, status_scale);
-
-    canvas.into_bytes()
+    render_boot_logo_frame(width, height, -1.0)
 }
 
 /// Render the fallback diagnostics HUD as tightly packed RGBA8888.
@@ -961,3 +1020,21 @@ const FONT_8X16: [[u8; 16]; 95] = [
     // 0x7E '~'
     [0x00,0x00,0x76,0xDC,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00],
 ];
+
+#[cfg(test)]
+mod boot_logo_tests {
+    use super::*;
+
+    #[test]
+    fn boot_logo_frames_are_nonempty_and_animated() {
+        let a = render_boot_logo_frame(360, 640, 0.0);
+        let b = render_boot_logo_frame(360, 640, 0.3);
+        assert_eq!(a.len(), 360 * 640 * 4);
+        assert_eq!(b.len(), 360 * 640 * 4);
+        assert_ne!(a, b);
+        assert!(a.chunks_exact(4).any(|px| px[0] > 0x80));
+        if let Ok(path) = std::env::var("REDFIN_DUMP_BOOT_LOGO") {
+            let _ = std::fs::write(path, &b);
+        }
+    }
+}

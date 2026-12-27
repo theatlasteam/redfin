@@ -12,7 +12,7 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use redfin_compositor::hud::{HudState, render_boot_splash, render_diagnostic_hud};
+use redfin_compositor::hud::{HudState, render_boot_logo_frame, render_boot_splash, render_diagnostic_hud};
 use redfin_compositor::{DisplayBackend, FbdevBackend};
 use redfin_gonk::input::{EvdevReader, InputEvent};
 use redfin_sdk::{
@@ -182,6 +182,31 @@ fn render_splash(
     let stride = width.saturating_mul(4);
     if let Err(err) = comp.present_rgba8888(&rgba, width, height, stride) {
         eprintln!("[redfin-runtime] warn: failed to present boot splash: {err}");
+    }
+}
+
+fn play_boot_animation(
+    compositor: &mut Option<Box<dyn DisplayBackend>>,
+    width: u32,
+    height: u32,
+    duration: Duration,
+) {
+    let Some(comp) = compositor.as_mut() else {
+        return;
+    };
+    let stride = width.saturating_mul(4);
+    let start = Instant::now();
+    loop {
+        let elapsed = start.elapsed();
+        let frame = render_boot_logo_frame(width, height, elapsed.as_secs_f32());
+        if let Err(err) = comp.present_rgba8888(&frame, width, height, stride) {
+            eprintln!("[redfin-runtime] warn: failed to present boot animation: {err}");
+            break;
+        }
+        if elapsed >= duration || STOP_FLAG.load(Ordering::Relaxed) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(28));
     }
 }
 
@@ -490,12 +515,11 @@ fn main() -> ExitCode {
         None => (board.display.width, board.display.height),
     };
 
-    render_splash(
+    play_boot_animation(
         &mut compositor,
         width,
         height,
-        &board,
-        "Starting WPE WebKit...",
+        Duration::from_millis(1800),
     );
 
     if cli.hud_only {
