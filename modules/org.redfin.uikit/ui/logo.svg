@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Redfin">
+  <defs>
+    <linearGradient id="redfinLogoGrad" gradientUnits="userSpaceOnUse" x1="60" y1="54" x2="196" y2="194">
+      <stop offset="0%" stop-color="#FF5E3A"/>
+      <stop offset="50%" stop-color="#E11D48"/>
+      <stop offset="100%" stop-color="#881337"/>
+    </linearGradient>
+    <filter id="redfinLogoRound" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="blur"/>
+      <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9" result="goo"/>
+      <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+    </filter>
+    <clipPath id="redfinLogoMask">
+      <path d="M 62 192 C 74 118, 120 64, 194 56 C 186 118, 166 166, 136 192 Z"/>
+    </clipPath>
+  </defs>
+  <g filter="url(#redfinLogoRound)">
+    <g clip-path="url(#redfinLogoMask)">
+      <rect x="40" y="52" width="170" height="38" fill="url(#redfinLogoGrad)"/>
+      <rect x="40" y="102" width="170" height="40" fill="url(#redfinLogoGrad)"/>
+      <rect x="40" y="154" width="170" height="42" fill="url(#redfinLogoGrad)"/>
+    </g>
+  </g>
+</svg>

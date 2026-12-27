@@ -129,17 +129,18 @@ input[type=range]{width:100%;accent-color:var(--a2);height:30px}
   </div>
 
   <div id="drawer" class="fill">
-    <div id="drawerHead"><div class="grab"></div><h2>Apps <span id="appCount"></span></h2><label class="finder"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input class="field" id="search" type="search" aria-label="Search apps" placeholder="Search apps" autocomplete="off"></label></div>
+    <div id="drawerHead"><div class="grab"></div><h2><span class="drawer-title"><img class="brand-logo" src="/modules/org.redfin.uikit/ui/logo.svg" alt="">Apps</span><span id="appCount"></span></h2><label class="finder"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input class="field" id="search" type="search" aria-label="Search apps" placeholder="Search apps" autocomplete="off"></label></div>
     <p id="noApps" hidden>No matching apps</p>
     <div id="drawerGrid"></div>
   </div>
 
-  <div id="status"><span id="stTime"></span><span class="r"><span id="stFlags"></span>
+  <div id="status"><span class="l"><img class="status-logo" src="/modules/org.redfin.uikit/ui/logo.svg" alt=""><span id="stTime"></span></span><span class="r"><span id="stFlags"></span>
     <svg width="16" height="12" viewBox="0 0 16 12" id="stWifi" fill="#fff"><path d="M8 12L5.5 9a4 4 0 015 0zM3 6.2a8 8 0 0110 0l-1.3 1.6a6 6 0 00-7.400 0zM0 2.800a13 13 0 0116 0L14.700 4.400a11 11 0 00-13.400 0z"/></svg>
     <svg width="26" height="13" viewBox="0 0 26 13"><rect x=".5" y=".5" width="22" height="12" rx="4" fill="none" stroke="#fff8"/><rect id="batteryFill" x="2.5" y="2.5" width="0" height="8" rx="2" fill="#fff"/><path d="M24 4.500v4c2-.5 2-3.500 0-4" fill="#fff8"/></svg>
   </span></div>
 
   <div id="lock" class="fill">
+    <img class="lock-logo" src="/modules/org.redfin.uikit/ui/logo.svg" alt="Redfin">
     <div id="lockDate"></div><div id="lockTime"></div>
     <div class="hint" id="hint">Swipe up to unlock</div>
     <div id="auth"></div>

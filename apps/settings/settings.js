@@ -291,7 +291,7 @@ storage(c){
 general(c){c.append(group(row('About this device',{go:'about'}),toggle('24-hour time','clock24'),info('Time zone',Intl.DateTimeFormat().resolvedOptions().timeZone),info('Language',navigator.language)),button('Advanced controls','wide',()=>location.href='advanced.html'),retry())},
 about(c){
   const a=D.health||{},d=a.display;
-  c.append(hero(`<div class="big">Redfin</div>${esc(S.name)}`),group(info('Codename',a.codename),info('Processor',a.soc),info('Architecture',a.arch),info('Kernel',a.kernel),info('Redfin API',a.api_version),info('Display',d?`${d.width} × ${d.height} · ${d.density} dpi`:null),info('Backend',a.mock==null?null:a.mock?'Mock':'Device'),row('Storage',{go:'storage'})));
+  c.append(hero(`<img class="about-logo" src="/modules/org.redfin.uikit/ui/logo.svg" alt="Redfin"><div class="big">Redfin</div>${esc(S.name)}`),group(info('Codename',a.codename),info('Processor',a.soc),info('Architecture',a.arch),info('Kernel',a.kernel),info('Redfin API',a.api_version),info('Display',d?`${d.width} × ${d.height} · ${d.density} dpi`:null),info('Backend',a.mock==null?null:a.mock?'Mock':'Device'),row('Storage',{go:'storage'})));
 }
 };
 const TITLES={root:'Settings',wifi:'Wi-Fi',cell:'Cellular',sound:'Sound',notifications:'Notifications',display:'Display',appearance:'Appearance',modules:'Modules',security:'Security and privacy',lock:'Screen lock',battery:'Battery',storage:'Storage',general:'General',about:'About',kit:'UI kit'};

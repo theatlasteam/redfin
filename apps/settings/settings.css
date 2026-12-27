@@ -92,3 +92,5 @@ input::placeholder{color:var(--sub)}
 #device{width:100vw;height:100vh} .embedded #status{display:none}.embedded .page{padding-top:0}
 .fast .page.under{filter:none;transform:none}.fast .page{transition:transform .23s ease-out}
 .value{overflow-wrap:anywhere;max-width:55%} .note{overflow-wrap:anywhere}
+
+.about-logo{width:68px;height:68px;display:block;margin-bottom:6px;filter:drop-shadow(0 8px 16px #0006)}

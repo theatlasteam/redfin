@@ -45,3 +45,6 @@
 .spinner i:nth-child(2) { animation-delay: .14s; }
 .spinner i:nth-child(3) { animation-delay: .28s; }
 @keyframes sp-h { to { transform: translateY(-4px); opacity: .35; } }
+
+.store-brand { display: flex; align-items: center; gap: 10px; }
+.store-logo { width: 44px; height: 44px; flex: none; display: block; }
