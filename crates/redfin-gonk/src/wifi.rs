@@ -13,10 +13,10 @@ use std::os::unix::io::AsRawFd;
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use redfin_sdk::{BoardConfig, Capability, RpcError, RpcRequest, RpcResponse};
 use serde::{Deserialize, Serialize};
@@ -533,6 +533,8 @@ struct WpaClient {
     sock: UnixDatagram,
 }
 
+static WPA_CLIENT_SEQ: AtomicU64 = AtomicU64::new(0);
+
 impl WpaClient {
     fn connect(ctrl_dir: &str, iface: &str) -> Result<Self, GonkError> {
         let ctrl_path = PathBuf::from(ctrl_dir).join(iface);
@@ -542,9 +544,16 @@ impl WpaClient {
                 ctrl_path.display()
             )));
         }
+        let seq = WPA_CLIENT_SEQ.fetch_add(1, Ordering::Relaxed);
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
         let local_path = PathBuf::from(format!(
-            "/tmp/redfin_wpa_{}_{}",
+            "/tmp/redfin_wpa_{}_{}_{}_{}",
             std::process::id(),
+            seq,
+            nanos,
             iface
         ));
         let _ = fs::remove_file(&local_path);
@@ -618,6 +627,7 @@ struct WifiState {
     enabled: bool,
     status: WifiStatus,
     wpa: Option<WpaClient>,
+    dhcp_running: Arc<AtomicBool>,
 }
 
 impl WifiState {
@@ -641,7 +651,48 @@ impl WifiState {
                 signal_dbm: None,
             },
             wpa: None,
+            dhcp_running: Arc::new(AtomicBool::new(false)),
         }
+    }
+
+    /// Wait in the background for wpa_supplicant to reach COMPLETED, then run
+    /// DHCP. This also covers auto-connecting saved networks on enable/boot.
+    fn spawn_dhcp_on_complete(&self) {
+        if self.dhcp_running.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let iface = self.interface.clone();
+        let ctrl_dir = self.wpa_ctrl_dir.clone();
+        let flag = Arc::clone(&self.dhcp_running);
+        thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(30);
+            let mut client: Option<WpaClient> = None;
+            while Instant::now() < deadline {
+                if client.is_none() {
+                    client = WpaClient::connect(&ctrl_dir, &iface).ok();
+                }
+                if let Some(c) = client.as_ref() {
+                    match c.request("STATUS") {
+                        Ok(raw) => {
+                            let state = parse_status(&raw).wpa_state.to_ascii_uppercase();
+                            if state == "COMPLETED" {
+                                acquire_dhcp_lease(&iface);
+                                flag.store(false, Ordering::Release);
+                                return;
+                            }
+                            if state == "DISCONNECTED" || state == "INACTIVE" {
+                                flag.store(false, Ordering::Release);
+                                return;
+                            }
+                        }
+                        Err(_) => client = None,
+                    }
+                }
+                thread::sleep(Duration::from_millis(250));
+            }
+            eprintln!("[{SERVICE_NAME}] association timed out on {iface}");
+            flag.store(false, Ordering::Release);
+        });
     }
 
     fn ensure_wpa(&mut self) -> Option<&WpaClient> {
@@ -681,6 +732,7 @@ impl WifiState {
                 let _ = wmt_set_wifi_power(true);
             }
             maybe_spawn_wpa_supplicant(&self.wpa_ctrl_dir, &self.interface);
+            self.spawn_dhcp_on_complete();
             self.status.state = "disconnected".to_string();
         } else {
             self.wpa = None;
@@ -721,6 +773,16 @@ impl WifiState {
             eprintln!("[{SERVICE_NAME}] cannot connect to '{ssid}': wpa_supplicant unavailable");
             return false;
         };
+        // Replace any stale saved network with the same SSID, without wiping
+        // unrelated saved networks.
+        if let Ok(list) = wpa.request("LIST_NETWORKS") {
+            for line in list.lines().skip(1) {
+                let cols: Vec<&str> = line.split('\t').collect();
+                if cols.len() >= 2 && cols[1] == ssid {
+                    let _ = wpa.request(&format!("REMOVE_NETWORK {}", cols[0].trim()));
+                }
+            }
+        }
         let Ok(net_id_raw) = wpa.request("ADD_NETWORK") else {
             return false;
         };
@@ -737,7 +799,12 @@ impl WifiState {
         }
         if let Some(pass) = psk.filter(|p| !p.is_empty()) {
             let escaped_psk = pass.replace('"', "");
-            let _ = wpa.request(&format!("SET_NETWORK {net_id} psk \"{escaped_psk}\""));
+            if wpa
+                .request(&format!("SET_NETWORK {net_id} psk \"{escaped_psk}\""))
+                .is_err()
+            {
+                return false;
+            }
         } else {
             let _ = wpa.request(&format!("SET_NETWORK {net_id} key_mgmt NONE"));
         }
@@ -746,9 +813,10 @@ impl WifiState {
             .request(&format!("SELECT_NETWORK {net_id}"))
             .is_ok_and(|r| r.contains("OK"));
         if ok {
-            let iface = self.interface.clone();
-            thread::spawn(move || acquire_dhcp_lease(&iface));
-            self.status.state = "connecting".to_string();
+            // Persist accepted credentials so the network reconnects after reboot.
+            let _ = wpa.request("SAVE_CONFIG");
+            self.spawn_dhcp_on_complete();
+            self.status.state = "associating".to_string();
             self.status.ssid = Some(ssid.to_string());
         }
         ok
