@@ -15,6 +15,7 @@ use redfin_sdk::manifest::{AppManifest, Capability, ModuleManifest};
 use redfin_sdk::protocol::{BusEvent, BusMessage, RpcError, RpcResponse};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
 
 /// Normalize a short service name (e.g. `"power"`) to its canonical bus ID (`"org.redfin.power"`).
 pub fn canonical_service_name(service: &str) -> String {
@@ -125,6 +126,49 @@ impl WsEventHub {
 }
 
 /// Persistent atomic key/value store backing `org.redfin.settings`.
+fn hex_bytes(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        let _ = write!(out, "{b:02x}");
+    }
+    out
+}
+
+/// Hash a screen-lock secret with a random per-secret salt. Plaintext PINs
+/// never need to be persisted; legacy plaintext values migrate on load.
+fn hash_lock_secret(secret: &str) -> String {
+    let mut salt = [0u8; 16];
+    let ok = fs::File::open("/dev/urandom")
+        .and_then(|mut f| {
+            use std::io::Read;
+            f.read_exact(&mut salt)
+        })
+        .is_ok();
+    if !ok {
+        let seed = format!(
+            "{}:{}:{:?}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos(),
+            secret
+        );
+        salt = Sha256::digest(seed.as_bytes())[..16].try_into().unwrap_or([0; 16]);
+    }
+    let salt_hex = hex_bytes(&salt);
+    let mut hasher = Sha256::new();
+    hasher.update(salt_hex.as_bytes());
+    hasher.update(b":");
+    hasher.update(secret.as_bytes());
+    format!("sha256${salt_hex}${}", hex_bytes(&hasher.finalize()))
+}
+
+fn is_hashed_secret(value: &str) -> bool {
+    value.starts_with("sha256$")
+}
+
 pub struct SettingsStore {
     path: PathBuf,
     values: Mutex<BTreeMap<String, Value>>,
@@ -133,14 +177,30 @@ pub struct SettingsStore {
 impl SettingsStore {
     pub fn load(data_dir: &Path) -> Self {
         let path = data_dir.join("settings.json");
-        let initial = fs::read_to_string(&path)
+        let mut initial = fs::read_to_string(&path)
             .ok()
             .and_then(|s| serde_json::from_str::<BTreeMap<String, Value>>(&s).ok())
             .unwrap_or_default();
-        Self {
+        let mut migrated = false;
+        if let Some(Value::String(secret)) = initial.get("lock.secret").cloned() {
+            if !secret.is_empty() && !is_hashed_secret(&secret) {
+                initial.insert(
+                    "lock.secret".to_string(),
+                    Value::String(hash_lock_secret(&secret)),
+                );
+                migrated = true;
+            }
+        }
+        let store = Self {
             path,
             values: Mutex::new(initial),
+        };
+        if migrated {
+            if let Ok(guard) = store.values.lock() {
+                let _ = store.persist(&guard);
+            }
         }
+        store
     }
 
     pub fn get(&self, key: &str) -> Value {
@@ -164,7 +224,14 @@ impl SettingsStore {
         Value::Array(entries)
     }
 
-    pub fn set(&self, key: String, value: Value) -> Result<(), String> {
+    pub fn set(&self, key: String, mut value: Value) -> Result<(), String> {
+        if key == "lock.secret" {
+            if let Some(secret) = value.as_str() {
+                if !secret.is_empty() && !is_hashed_secret(secret) {
+                    value = Value::String(hash_lock_secret(secret));
+                }
+            }
+        }
         let snapshot = {
             let mut guard = self
                 .values
@@ -1307,4 +1374,51 @@ pub fn parse_vhost_app(host_or_origin: &str) -> Option<String> {
         return None;
     }
     Some(app.to_string())
+}
+
+#[cfg(test)]
+mod secret_hash_tests {
+    use super::*;
+
+    #[test]
+    fn lock_secret_hashes_are_salted_and_hide_plaintext() {
+        let a = hash_lock_secret("123456");
+        let b = hash_lock_secret("123456");
+        assert!(a.starts_with("sha256$"));
+        assert!(b.starts_with("sha256$"));
+        assert_ne!(a, b);
+        assert!(!a.contains("123456"));
+        assert!(is_hashed_secret(&a));
+        assert!(!is_hashed_secret("123456"));
+    }
+
+    #[test]
+    fn settings_store_hashes_and_migrates_plaintext_pin() {
+        let dir = std::env::temp_dir().join(format!(
+            "redfin-settings-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("settings.json"),
+            r#"{"lock.secret":"123456","lock.type":"PIN"}"#,
+        )
+        .unwrap();
+        let store = SettingsStore::load(&dir);
+        let stored = store.get("lock.secret");
+        let text = stored.as_str().unwrap();
+        assert!(text.starts_with("sha256$"));
+        let on_disk = fs::read_to_string(dir.join("settings.json")).unwrap();
+        assert!(!on_disk.contains("123456"));
+        store.set("lock.secret".into(), json!("654321")).unwrap();
+        let updated = store.get("lock.secret");
+        let updated = updated.as_str().unwrap();
+        assert!(updated.starts_with("sha256$"));
+        assert_ne!(updated, text);
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

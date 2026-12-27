@@ -260,7 +260,8 @@ lock(c){
   const edit=remove=>dialog({title:remove?'Remove screen lock':'Set PIN',ok:remove?'Remove':'Save',danger:remove,
     fields:[...(secured?[{type:'password',hint:'Current lock'}]:[]),...(remove?[]:[{type:'password',mode:'numeric',hint:'New PIN'},{type:'password',mode:'numeric',hint:'Repeat PIN'}])],
     done:async values=>{
-      const old=await rf.settings.get('lock.secret');if(old&&values.shift()!==old)return 'Current lock is incorrect';
+      const old=await rf.settings.get('lock.secret');
+      if(old){const current=values.shift();if(!RedfinUI.verifySecret(current,old))return 'Current lock is incorrect'}
       if(!remove&&(!/^\d{4,6}$/.test(values[0])||values[0]!==values[1]))return 'Enter matching 4–6 digit PINs';
       await rf.settings.set('lock.secret',remove?'':values[0]);
       try{await rf.settings.set('lock.type',remove?'None (swipe)':'PIN')}catch(e){await rf.settings.set('lock.secret',old||'');throw e}

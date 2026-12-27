@@ -24,6 +24,9 @@ async function boot() {
     frame.remove();
   } else {
     [ftu.lockType,ftu.lockSecret]=await Promise.all(['lock.type','lock.secret'].map(k=>settings.get(k)));
+    if(RedfinUI.isLegacySecret(ftu.lockSecret)){
+      try{const hashed=RedfinUI.newSecret(ftu.lockSecret);await settings.set('lock.secret',hashed);ftu.lockSecret=hashed}catch(e){console.warn('[redfin] could not migrate lock secret',e)}
+    }
   }
   const [installed,layout]=await Promise.all([redfin.apps.list(),fetch('layout.json').then(r=>r.json())]);
   startShell(ftu,settings,installed,layout);
@@ -534,7 +537,10 @@ addEventListener('message',async e=>{
     if(current){current.art.style.transform='';current.s.set([0,0,device.clientWidth,device.clientHeight])}
   }
   if(msg.type==='redfin:lock-changed'){
-    const secret=await settings.get('lock.secret');
+    let secret=await settings.get('lock.secret');
+    if(RedfinUI.isLegacySecret(secret)){
+      try{secret=RedfinUI.newSecret(secret);await settings.set('lock.secret',secret)}catch(e){console.warn('[redfin] could not migrate lock secret',e)}
+    }
     cfg.lock=secret?{type:'pin',secret}:null;
   }
 });
@@ -616,7 +622,7 @@ function showAuth(){
   auth.innerHTML='';auth.className='show';$('#hint').style.display='none';
   const label=el('div','',`Enter your ${type}`);auth.append(label);
   const check=v=>{
-    if(v===secret)return unlock();
+    if(RedfinUI.verifySecret(v,secret))return unlock();
     val='';label.textContent='Try again';$$('.on',auth).forEach(x=>x.classList.remove('on'));
     auth.classList.remove('show','shake');auth.style.display='flex';void auth.offsetWidth;auth.classList.add('shake');
     setTimeout(()=>{auth.style.display='';auth.className='show'},420);
@@ -632,7 +638,7 @@ function showAuth(){
     auth.append(keypad(3,['1','2','3','4','5','6','7','8','9','⌫','0','OK'].map(k=>[k,k]),k=>{
       if(k==='⌫')val=val.slice(0,-1);else if(k==='OK'){check(val);dots.textContent='';return}else if(val.length<6)val+=k;
       dots.textContent='●'.repeat(val.length);
-      if(val===secret)unlock();
+      if(RedfinUI.verifySecret(val,secret))unlock();
     }));
   }
 }
