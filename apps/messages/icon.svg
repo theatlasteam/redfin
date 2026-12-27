@@ -1,5 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>
-    <clipPath id="sq"><path id="sqPath" d="M50 0C10 0 0 10 0 50S10 100 50 100 100 90 100 50 90 0 50 0Z"/></clipPath>
-    <filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-opacity=".32"/></filter>
-    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient>
-  <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5CC8FF"/><stop offset="1" stop-color="#2458E6"/></linearGradient><linearGradient id="g3" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#DCEBFF"/></linearGradient></defs><g clip-path="url(#sq)"><rect width="100" height="100" fill="url(#g2)"/><path  fill="#9FD8FF" opacity=".75" d="M60 17c15 0 27 10 27 22 0 7-4 13-10 17l4 12-15-8h-6c-15 0-27-9-27-21s12-22 27-22z"/><path  fill="url(#g3)" d="M41 34c17 0 30 11 30 24S58 82 41 82q-5 0-10-1L15 89l5-15c-6-4-9-10-9-16 0-13 13-24 30-24z"/><g fill="#3373EA"><circle cx="28" cy="58" r="4"/><circle cx="41" cy="58" r="4"/><circle cx="54" cy="58" r="4"/></g><rect width="100" height="100" fill="url(#gloss)" opacity=".7"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="512" height="512">
+  <defs>
+    <clipPath id="rfm-shape">
+      <path d="M24 0C45.82 0 48 2.18 48 24S45.82 48 24 48 0 45.82 0 24 2.18 0 24 0Z"/>
+    </clipPath>
+    <linearGradient id="rfm-bg" x1="0" y1="0" x2=".4" y2="1">
+      <stop offset="0" stop-color="#72B2FF"/>
+      <stop offset="1" stop-color="#2D68D8"/>
+    </linearGradient>
+    <linearGradient id="rfm-white" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E3EEFF"/>
+    </linearGradient>
+    <filter id="rfm-shadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="1.6" stdDeviation="1.4" flood-color="#0D2F73" flood-opacity=".35"/>
+    </filter>
+  </defs>
+
+  <g clip-path="url(#rfm-shape)">
+    <path fill="url(#rfm-bg)" d="M0 0h48v48H0z"/>
+    <!-- gloss -->
+    <path fill="#fff" opacity=".16" d="M0 0H48V13C39 12 33 19 22 22S6 23 0 29Z"/>
+    <!-- bubble -->
+    <path fill="url(#rfm-white)" filter="url(#rfm-shadow)" d="M24 11C33.400 11 39 15.800 39 23S33.400 35 24 35C22.300 35 20.700 34.800 19.200 34.500C17 36.300 14.300 37.400 11.300 37.600C12.800 35.900 13.600 34 13.500 31.800C10.600 29.600 9 26.600 9 23C9 15.800 14.600 11 24 11Z"/>
+    <g fill="#3B7BE6">
+      <circle cx="17.500" cy="23" r="2.200"/>
+      <circle cx="24" cy="23" r="2.200"/>
+      <circle cx="30.500" cy="23" r="2.200"/>
+    </g>
+  </g>
+</svg>

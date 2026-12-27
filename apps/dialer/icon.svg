@@ -1,5 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
     <clipPath id="sq"><path id="sqPath" d="M50 0C10 0 0 10 0 50S10 100 50 100 100 90 100 50 90 0 50 0Z"/></clipPath>
     <filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-opacity=".32"/></filter>
     <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient>
-  <linearGradient id="g0" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6BF08D"/><stop offset="1" stop-color="#0E9F55"/></linearGradient><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#DDF7E6"/></linearGradient></defs><g clip-path="url(#sq)"><rect width="100" height="100" fill="url(#g0)"/><circle cx="82" cy="14" r="46" fill="#fff" opacity=".12"/><path  fill="url(#g1)" d="M31 20c3-2 7-1 9 2l8 13c2 3 1 6-1 8l-5 5c4 9 12 17 21 21l5-5c2-2 5-3 8-1l13 8c3 2 4 6 2 9l-5 8c-3 4-8 5-13 4C45 85 16 56 19 33c0-4 2-7 5-9z"/><rect width="100" height="100" fill="url(#gloss)" opacity=".7"/></g></svg>
+    <linearGradient id="g0" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6BF08D"/><stop offset="1" stop-color="#0E9F55"/></linearGradient>
+    <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#DDF7E6"/></linearGradient>
+  </defs>
+  <g clip-path="url(#sq)">
+    <rect width="100" height="100" fill="url(#g0)"/>
+    <circle cx="82" cy="14" r="46" fill="#fff" opacity=".12"/>
+    <path fill="url(#g1)" filter="url(#sh)" d="M34.936 46.612A42.14 42.14 0 0 0 53.388 65.064L59.548 58.904A2.8 2.8 0 0 1 62.376 58.232C65.512 59.268 68.9 59.828 72.4 59.828A2.8 2.8 0 0 1 75.2 62.628L75.2 72.4A2.8 2.8 0 0 1 72.4 75.2C46.108 75.2 24.8 53.892 24.8 27.6A2.8 2.8 0 0 1 27.6 24.8L37.4 24.8A2.8 2.8 0 0 1 40.2 27.6C40.2 31.1 40.76 34.488 41.796 37.624A2.8 2.8 0 0 1 41.096 40.452Z"/>
+    <rect width="100" height="100" fill="url(#gloss)" opacity=".7"/>
+  </g>
+</svg>

@@ -38,6 +38,8 @@ const CCB_MAGIC_GUARD: u32 = 0xeeff_0011;
 const MD_BOOT_MODE_NORMAL: u32 = 1;
 const MD_DBG_DUMP_INVALID: u32 = 0xFFFF_FFFF;
 const MD_STATE_READY: u32 = 2;
+/// Last MD state reported by `CCCI_IOC_GET_MD_STATE` (0 invalid, 1 booting, 2 ready, 3 exception).
+pub static MD_STATE: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 
 const FS_MAX_SLOTS: usize = 5;
 const FS_BUF_SIZE: usize = 32_768;
@@ -1145,8 +1147,9 @@ pub fn start_ccci_bringup(cfg: &ModemConfig, stop: Arc<AtomicBool>) -> Arc<Atomi
             {
                 eprintln!("[redfin-ccci] MD1 state transition: {prev_state} -> {cur}");
                 prev_state = cur;
+                MD_STATE.store(cur, Ordering::Release);
+                ready_flag.store(cur == MD_STATE_READY, Ordering::Release);
                 if cur == MD_STATE_READY {
-                    ready_flag.store(true, Ordering::Release);
                     eprintln!("[redfin-ccci] MT6761 modem MD1 reached READY state");
                 }
             }

@@ -12,7 +12,7 @@ use redfin_sdk::{BoardConfig, Capability, ModemConfig, RpcError, RpcRequest, Rpc
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::modem_ccci::{start_ccci_bringup, AtSerialPort, DEFAULT_AT_DEVICE};
+use crate::modem_ccci::{start_ccci_bringup, AtSerialPort, DEFAULT_AT_DEVICE, MD_STATE};
 use crate::{
     param_bool, param_str, run_service_loop, unix_timestamp_secs, EventEmitter, GonkError,
     ServiceOptions,
@@ -139,6 +139,23 @@ pub fn parse_cgsn(resp: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// Map modem facts to an honest registration label (never "SEARCHING" without a usable SIM).
+pub fn registration_state(registered: bool, enabled: bool, sim_state: &str) -> String {
+    let sim = sim_state.to_ascii_uppercase();
+    if registered {
+        "HOME"
+    } else if !enabled {
+        "OFF"
+    } else if sim.contains("NOT INSERTED") || sim.contains("NOT READY") || sim == "UNKNOWN" {
+        "NO_SIM"
+    } else if sim.contains("PIN") || sim.contains("PUK") {
+        "SIM_LOCKED"
+    } else {
+        "SEARCHING"
+    }
+    .to_string()
 }
 
 /// Pluggable hardware modem backend trait.
@@ -307,6 +324,22 @@ impl ModemDriver for AtSerialModemDriver {
     fn get_status(&mut self) -> ModemStatus {
         self.maybe_handshake();
 
+        if let Some(flag) = &self.ready_flag {
+            if !flag.load(Ordering::Acquire) {
+                let fault = MD_STATE.load(Ordering::Acquire) == 3;
+                return ModemStatus {
+                    enabled: false,
+                    driver: self.driver_name.clone(),
+                    sim_state: "UNKNOWN".into(),
+                    registration: if fault { "MODEM_FAULT" } else { "BOOTING" }.into(),
+                    operator_name: None,
+                    network_type: "NONE".into(),
+                    signal_bars: 0,
+                    imei: None,
+                };
+            }
+        }
+
         let sim_state = self
             .port
             .send("AT+CPIN?", 800)
@@ -329,14 +362,7 @@ impl ModemDriver for AtSerialModemDriver {
             .map(|(bars, _)| bars)
             .unwrap_or(0);
 
-        let registration = if operator_name.is_some() {
-            "HOME"
-        } else if self.enabled {
-            "SEARCHING"
-        } else {
-            "OFF"
-        }
-        .to_string();
+        let registration = registration_state(operator_name.is_some(), self.enabled, &sim_state);
 
         ModemStatus {
             enabled: self.enabled,
@@ -599,6 +625,16 @@ mod tests {
             parse_cgsn("+CGSN: \"861234567890123\"\r\nOK\r\n"),
             Some("861234567890123".to_string())
         );
+    }
+
+    #[test]
+    fn test_registration_state() {
+        assert_eq!(registration_state(true, true, "READY"), "HOME");
+        assert_eq!(registration_state(false, false, "READY"), "OFF");
+        assert_eq!(registration_state(false, true, "NOT INSERTED"), "NO_SIM");
+        assert_eq!(registration_state(false, true, "UNKNOWN"), "NO_SIM");
+        assert_eq!(registration_state(false, true, "SIM PIN"), "SIM_LOCKED");
+        assert_eq!(registration_state(false, true, "READY"), "SEARCHING");
     }
 
     #[test]

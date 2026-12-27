@@ -1,122 +1,52 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0A0B0F">
-  <title>Dialer · Project Redfin</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="stylesheet" href="/apps/setup/fonts/medeo.css">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="/apps/system/tokens.css">
-  <link rel="stylesheet" href="/apps/system/native.css">
-  <script src="/apps/system/theme.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Phone</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="stylesheet" href="/apps/setup/fonts/medeo.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="dialer">
-    <!-- Status Pill -->
-    <header class="status-header">
-      <div class="status-pill">
-        <span id="sig-bars" class="sig-bars bars-0" aria-label="Signal strength">
-          <span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span>
-        </span>
-        <span id="st-operator" class="st-op">No Network</span>
-        <span class="st-sep">·</span>
-        <span id="st-sim" class="st-meta">SIM —</span>
-        <span class="st-sep">·</span>
-        <span id="st-driver" class="st-meta mono">offline</span>
-      </div>
-      <div class="mode-tabs" role="tablist">
-        <button class="mode-tab active" data-tab="keypad" role="tab" type="button">Keypad</button>
-        <button class="mode-tab" data-tab="sms" role="tab" type="button">
-          Messages <span id="sms-unread" class="unread-badge hidden">0</span>
-        </button>
-      </div>
-    </header>
-
-    <div id="feedback" class="feedback hidden" role="status"></div>
-
-    <!-- KEYPAD PANEL -->
-    <main id="panel-keypad" class="panel active" role="tabpanel">
-      <!-- Active Call Banner -->
-      <div id="active-call" class="call-card hidden">
-        <div class="call-top">
-          <div>
-            <div id="call-state" class="call-state">dialing</div>
-            <div id="call-number" class="call-number">+0000000</div>
-          </div>
-          <div id="call-timer" class="call-timer">00:00</div>
+<div id="device">
+  <div id="stat" role="status"></div>
+  <div id="app">
+    <div id="views">
+      <section class="view" id="vRecents">
+        <div class="head"><h1>Recents</h1><button type="button" class="btn se" id="demo" hidden>Test incoming</button></div>
+        <div class="seg se" data-r="28" id="filter"><span class="ind se" data-r="24"></span><button type="button">All</button><button type="button">Missed</button></div>
+        <div class="list" id="recents"></div>
+      </section>
+      <section class="view" id="vKeypad">
+        <div id="display"><div id="number" aria-live="polite"></div><button type="button" id="match"></button></div>
+        <div class="pad" id="pad"></div>
+        <div class="pad">
+          <button type="button" class="round se" id="save" aria-label="Add to contacts"></button>
+          <button type="button" class="round se green" id="dial" aria-label="Call"></button>
+          <button type="button" class="round se" id="erase" aria-label="Delete digit"></button>
         </div>
-        <div class="call-actions">
-          <button id="call-answer-btn" class="call-btn ok hidden" type="button">Answer</button>
-          <button id="call-mute-btn" class="call-btn" type="button">Mute</button>
-          <button id="call-speaker-btn" class="call-btn" type="button">Speaker</button>
-          <button id="call-hangup-btn" class="call-btn hangup" type="button">Hang Up</button>
-        </div>
-      </div>
-
-      <!-- Number Display -->
-      <div class="number-box">
-        <input id="number-input" class="number-display" type="tel" inputmode="tel" placeholder="Enter number" aria-label="Phone number">
-        <button id="backspace-btn" class="bs-btn" type="button" aria-label="Backspace">⌫</button>
-      </div>
-
-      <!-- 3x4 Touch Keypad -->
-      <div class="keypad" aria-label="Dialpad">
-        <button class="key" data-key="1" type="button"><strong>1</strong><span>&nbsp;</span></button>
-        <button class="key" data-key="2" type="button"><strong>2</strong><span>ABC</span></button>
-        <button class="key" data-key="3" type="button"><strong>3</strong><span>DEF</span></button>
-        <button class="key" data-key="4" type="button"><strong>4</strong><span>GHI</span></button>
-        <button class="key" data-key="5" type="button"><strong>5</strong><span>JKL</span></button>
-        <button class="key" data-key="6" type="button"><strong>6</strong><span>MNO</span></button>
-        <button class="key" data-key="7" type="button"><strong>7</strong><span>PQRS</span></button>
-        <button class="key" data-key="8" type="button"><strong>8</strong><span>TUV</span></button>
-        <button class="key" data-key="9" type="button"><strong>9</strong><span>WXYZ</span></button>
-        <button class="key" data-key="*" type="button"><strong>*</strong><span>&nbsp;</span></button>
-        <button class="key" data-key="0" data-long="+" type="button"><strong>0</strong><span>+</span></button>
-        <button class="key" data-key="#" type="button"><strong>#</strong><span>&nbsp;</span></button>
-      </div>
-
-      <!-- Primary Call / Hangup CTA -->
-      <div class="cta-row">
-        <button id="dial-btn" class="dial-btn" type="button" aria-label="Call">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24c1.1.36 2.3.56 3.6.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.3.2 2.5.56 3.6a1 1 0 0 1-.25 1z" fill="currentColor"/>
-          </svg>
-          <span>Call</span>
-        </button>
-      </div>
-    </main>
-
-    <!-- SMS PANEL -->
-    <section id="panel-sms" class="panel" role="tabpanel">
-      <form id="sms-form" class="card">
-        <div class="card-title">New Message</div>
-        <input id="sms-to" class="input" type="tel" placeholder="Recipient number (e.g. +15550199)" required>
-        <textarea id="sms-body" class="input textarea" rows="2" placeholder="Write SMS message…" required></textarea>
-        <div class="btn-row">
-          <button id="sms-send-btn" class="btn primary" type="submit">Send SMS</button>
-          <button id="sms-refresh-btn" class="btn" type="button">Refresh</button>
-        </div>
-      </form>
-
-      <div class="card">
-        <div class="row">
-          <div class="card-title">Inbox</div>
-          <span id="sms-count" class="badge">0</span>
-        </div>
-        <div id="sms-list" class="sms-list">
-          <div class="empty">No messages yet.</div>
-        </div>
-      </div>
-    </section>
+      </section>
+      <section class="view" id="vContacts">
+        <div class="head"><h1>Contacts</h1><button type="button" class="ib se" id="add" aria-label="New contact"></button></div>
+        <input class="se" id="search" placeholder="Search contacts" aria-label="Search contacts">
+        <div class="list" id="contacts"></div>
+      </section>
+    </div>
+    <nav id="nav" class="se" data-r="36"><span class="ind se" data-r="32"></span></nav>
   </div>
-
-  <script src="/sdk/core.js"></script>
-  <script src="/sdk/session.js"></script>
-  <script src="/sdk/modem.js"></script>
-  <script src="/sdk/audio.js"></script>
-  <script src="app.js"></script>
+  <div id="detail"></div>
+  <div id="scrim"><form id="sheet" class="se" data-r="56" novalidate></form></div>
+  <div id="call"></div>
+  <button type="button" id="banner" hidden><span class="grow"></span><span id="bend" class="round red" role="button" aria-label="End call"></span></button>
+  <div id="dim"></div>
+</div>
+<script src="/sdk/core.js"></script>
+<script src="/sdk/session.js"></script>
+<script src="/sdk/modem.js"></script>
+<script src="/sdk/audio.js"></script>
+<script src="/sdk/power.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
