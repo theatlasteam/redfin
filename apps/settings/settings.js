@@ -9,10 +9,10 @@ const SHAPE_CACHE=new Map();
 function shapePath(w,ht,r){
   const key=w+'|'+ht+'|'+r;let d=SHAPE_CACHE.get(key);if(d)return d;
   d=`M${(w-r).toFixed(1)} 0`;
-  for(let i=1;i<17;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
-  for(let i=16;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(ht-r+r*y).toFixed(1)}`}
-  for(let i=1;i<17;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(ht-r+r*y).toFixed(1)}`}
-  for(let i=16;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
+  for(let i=16;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
+  for(let i=0;i<17;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(ht-r+r*y).toFixed(1)}`}
+  for(let i=16;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(ht-r+r*y).toFixed(1)}`}
+  for(let i=0;i<17;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
   d+='Z';if(SHAPE_CACHE.size>512)SHAPE_CACHE.clear();SHAPE_CACHE.set(key,d);return d;
 }
 function shape(el){
