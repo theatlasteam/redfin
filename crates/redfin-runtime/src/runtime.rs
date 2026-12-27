@@ -160,7 +160,8 @@ pub fn probe_sandbox_support() -> Result<(), &'static str> {
 /// # Safety
 /// Must be called strictly single-threaded before loading WebKit or spawning threads.
 pub unsafe fn configure_environment(board: &BoardConfig) {
-    let paint_threads = if board.codename=="cactus" { "3" } else if board.low_memory { "1" } else { "2" };
+    let gpu_paint = wpe_gpu_enabled();
+    let paint_threads = if gpu_paint { "1" } else if board.codename=="cactus" { "3" } else if board.low_memory { "1" } else { "2" };
     let inspector_host = if board.codename=="cactus" && Path::new("/sys/class/net/rndis0").exists() {"172.16.42.1"} else {"127.0.0.1"};
     let offscreen=std::env::var_os("REDFIN_OFFSCREEN").is_some();
     let inspector_addr = format!("{inspector_host}:{}", if offscreen { 9223 } else { redfin_sdk::DEFAULT_INSPECTOR_PORT });
@@ -171,8 +172,7 @@ pub unsafe fn configure_environment(board: &BoardConfig) {
 
     // SAFETY: Caller guarantees single-threaded execution.
     unsafe {
-        let gpu = wpe_gpu_enabled();
-        set_env_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING", if gpu { "0" } else { "1" });
+        set_env_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING", if gpu_paint { "0" } else { "1" });
         set_env_var("WEBKIT_SKIA_CPU_PAINTING_THREADS", paint_threads);
         set_env_var("WEBKIT_INSPECTOR_HTTP_SERVER", &inspector_addr);
         set_env_var("XDG_CACHE_HOME", "/data/redfin/cache");
@@ -183,7 +183,7 @@ pub unsafe fn configure_environment(board: &BoardConfig) {
         }
         set_env_var("XDG_RUNTIME_DIR", XDG_RUNTIME_SUBDIR);
         set_env_var("GSETTINGS_BACKEND", "memory");
-        if gpu {
+        if gpu_paint {
             std::env::remove_var("LIBGL_ALWAYS_SOFTWARE");
         } else {
             set_env_var("LIBGL_ALWAYS_SOFTWARE", "1");
@@ -929,18 +929,20 @@ fn configure_webkit_settings(libs: &WpeLibs, web_view: *mut crate::wpe_ffi::WebK
         }
     };
 
+    let gpu = wpe_gpu_enabled();
+    let debug_log = std::env::var_os("REDFIN_DEBUG_LOG").is_some();
     apply(libs.webkit_settings_set_enable_javascript, GLIB_TRUE);
     apply(libs.webkit_settings_set_enable_developer_extras, GLIB_TRUE);
     apply(
         libs.webkit_settings_set_enable_write_console_messages_to_stdout,
-        GLIB_TRUE,
+        if debug_log { GLIB_TRUE } else { GLIB_FALSE },
     );
     apply(libs.webkit_settings_set_enable_html5_local_storage, GLIB_TRUE);
     apply(libs.webkit_settings_set_enable_html5_database, GLIB_TRUE);
-    apply(libs.webkit_settings_set_enable_webgl, GLIB_FALSE);
+    apply(libs.webkit_settings_set_enable_webgl, if gpu { GLIB_TRUE } else { GLIB_FALSE });
     apply(
         libs.webkit_settings_set_enable_2d_canvas_acceleration,
-        GLIB_FALSE,
+        if gpu { GLIB_TRUE } else { GLIB_FALSE },
     );
     apply(libs.webkit_settings_set_enable_smooth_scrolling, GLIB_TRUE);
     apply(

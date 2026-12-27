@@ -6,23 +6,22 @@ const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className
 
 /* |x/a|^4 + |y/b|^4 = 1, with a = b so corners never stretch.
    Squares are one full superellipse; wider shapes get straight edges between true corners. */
+const SHAPE_STEPS=16;
+const SHAPE_UNIT=Array.from({length:SHAPE_STEPS+1},(_,i)=>{
+  const t=i/SHAPE_STEPS*Math.PI/2;
+  return [Math.sqrt(Math.abs(Math.cos(t))),Math.sqrt(Math.abs(Math.sin(t)))];
+});
 function shape(el){shapeEl(el)}
 function shapeEl(el){
   const w=el.offsetWidth,h=el.offsetHeight;
   if(!w||!h)return;
   const r=Math.min(+el.dataset.r||h/2,w/2,h/2);
-  const q=Array.from({length:33},(_,i)=>{
-    const t=i/32*Math.PI/2;
-    return [r*Math.sqrt(Math.abs(Math.cos(t))),r*Math.sqrt(Math.abs(Math.sin(t)))];
-  });
-  const back=[...q].reverse();
-  const p=[
-    ...back.map(([x,y])=>[w-r+x,r-y]),
-    ...q.map(([x,y])=>[w-r+x,h-r+y]),
-    ...back.map(([x,y])=>[r-x,h-r+y]),
-    ...q.map(([x,y])=>[r-x,r-y])
-  ];
-  el.style.clipPath=`path("M${p.map(([x,y])=>x.toFixed(2)+' '+y.toFixed(2)).join('L')}Z")`;
+  let d=`M${(w-r).toFixed(1)} 0`;
+  for(let i=1;i<=SHAPE_STEPS;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
+  for(let i=SHAPE_STEPS-1;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(h-r+r*y).toFixed(1)}`}
+  for(let i=1;i<=SHAPE_STEPS;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(h-r+r*y).toFixed(1)}`}
+  for(let i=SHAPE_STEPS-1;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
+  el.style.clipPath=`path("${d}Z")`;
 }
 const ro=new ResizeObserver(list=>list.forEach(e=>shapeEl(e.target)));
 const watch=root=>$$('.se',root).forEach(e=>ro.observe(e,{box:'border-box'}));

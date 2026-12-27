@@ -4,14 +4,17 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return{}}};
 
 /* ===== shape: |x/a|^4 + |y/b|^4 = 1, a = b ===== */
+const SHAPE_UNIT=Array.from({length:17},(_,i)=>{const t=i/16*Math.PI/2;return[Math.sqrt(Math.abs(Math.cos(t))),Math.sqrt(Math.abs(Math.sin(t)))]});
 function shape(el){
   const w=el.offsetWidth,ht=el.offsetHeight;if(!w||!ht)return;
   const r=Math.min(el.dataset.r!==undefined?+el.dataset.r:ht/2,w/2,ht/2);
   if(!r){el.style.clipPath='';return}
-  const q=Array.from({length:25},(_,i)=>{const t=i/24*Math.PI/2;return[r*Math.sqrt(Math.abs(Math.cos(t))),r*Math.sqrt(Math.abs(Math.sin(t)))]});
-  const b=[...q].reverse();
-  const p=[...b.map(([x,y])=>[w-r+x,r-y]),...q.map(([x,y])=>[w-r+x,ht-r+y]),...b.map(([x,y])=>[r-x,ht-r+y]),...q.map(([x,y])=>[r-x,r-y])];
-  el.style.clipPath=`path("M${p.map(([x,y])=>x.toFixed(2)+' '+y.toFixed(2)).join('L')}Z")`;
+  let d=`M${(w-r).toFixed(1)} 0`;
+  for(let i=1;i<17;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
+  for(let i=16;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(w-r+r*x).toFixed(1)} ${(ht-r+r*y).toFixed(1)}`}
+  for(let i=1;i<17;i++){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(ht-r+r*y).toFixed(1)}`}
+  for(let i=16;i>=0;i--){const [x,y]=SHAPE_UNIT[i];d+=`L${(r-r*x).toFixed(1)} ${(r-r*y).toFixed(1)}`}
+  el.style.clipPath=`path("${d}Z")`;
 }
 const ro=new ResizeObserver(a=>a.forEach(e=>shape(e.target)));
 const watch=root=>$$('.se',root).forEach(e=>{ro.observe(e,{box:'border-box'})});

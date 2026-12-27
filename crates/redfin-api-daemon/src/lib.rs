@@ -432,6 +432,15 @@ fn handle_connection(stream: TcpStream, state: Arc<DaemonState>) {
     );
 }
 
+fn static_headers() -> [(&'static str, &'static str); 4] {
+    [
+        ("Access-Control-Allow-Origin", "*"),
+        ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
+        ("Access-Control-Allow-Headers", "Content-Type, X-Redfin-App"),
+        ("Cache-Control", "public, max-age=300"),
+    ]
+}
+
 fn cors_headers() -> [(&'static str, &'static str); 3] {
     [
         ("Access-Control-Allow-Origin", "*"),
@@ -575,7 +584,7 @@ fn handle_sdk_request(file_name: &str, head_only: bool, writer: &mut TcpStream, 
             "application/javascript; charset=utf-8",
             body,
             bytes.len(),
-            &cors_headers(),
+            &static_headers(),
         );
     } else {
         let _ = write_response(
@@ -697,7 +706,7 @@ fn serve_module_file(root_dir: &Path, raw_rel: &str, head_only: bool, writer: &m
                 mime,
                 body,
                 bytes.len(),
-                &cors_headers(),
+                &static_headers(),
             );
         }
         Err(_) => deny(writer, 404, "Not Found", b"not found"),
@@ -804,7 +813,7 @@ fn serve_static_file(root_dir: &Path, raw_rel: &str, head_only: bool, writer: &m
                 mime,
                 body,
                 bytes.len(),
-                &cors_headers(),
+                &static_headers(),
             );
         }
         Err(_) => {
