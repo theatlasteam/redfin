@@ -1,0 +1,9 @@
+id = "org.redfin.uikit"
+name = "Redfin UI Kit"
+version = "1.0.0"
+kind = "app"
+provides = ["ui.kit"]
+restart = "never"
+enabled = true
+priority = 50
+assets = "ui"

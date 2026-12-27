@@ -1,5 +1,3 @@
-:root{--bg:#000;--surface:#17171A;--fill:#26262A;--fill2:#3B3B41;--text:#F5F5F7;--sub:#98989F;--accent:#3E82F7;--on:#fff;--danger:#F0564A;--fs:1;--slow:1;--ov:cubic-bezier(.34,1.45,.64,1);--page:cubic-bezier(.3,1.18,.4,1)}
-.light{--bg:#F1F1F4;--surface:#fff;--fill:#E9E9ED;--fill2:#D3D3DA;--text:#111114;--sub:#66666E}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#0D0D0F}
 body{display:grid;place-items:center;font:300 15px/1.4 "Medeo Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none}
