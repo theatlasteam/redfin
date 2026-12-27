@@ -250,3 +250,58 @@ fn bus_client_rpc_over_unix_socket_pair() {
 
     server.join().expect("server thread");
 }
+
+#[test]
+fn app_module_manifest_exec_is_optional_but_services_require_it() {
+    let app_only = r#"
+id = "org.redfin.demo.hello"
+name = "Hello Store"
+version = "1.0.0"
+kind = "app"
+"#;
+    let m = ModuleManifest::from_toml_str(app_only).expect("app module without exec");
+    assert_eq!(m.kind, ModuleKind::App);
+    assert!(m.exec.is_empty());
+
+    let service_without_exec = r#"
+id = "org.redfin.demo.broken"
+name = "Broken Service"
+version = "1.0.0"
+kind = "extension"
+"#;
+    assert!(ModuleManifest::from_toml_str(service_without_exec).is_err());
+}
+
+#[test]
+fn module_manifest_shell_extension_paths_are_validated() {
+    let valid = r#"
+id = "org.redfin.mod.nav"
+name = "Navigation Buttons"
+version = "1.0.0"
+kind = "app"
+
+[shell]
+script = "shell.js"
+style = "assets/shell.css"
+"#;
+    let m = ModuleManifest::from_toml_str(valid).expect("valid shell manifest");
+    assert_eq!(m.shell.script.as_deref(), Some("shell.js"));
+    assert_eq!(m.shell.style.as_deref(), Some("assets/shell.css"));
+    assert!(!m.shell.is_empty());
+
+    for bad in [
+        r#"script = "../escape.js""#,
+        r#"script = "/absolute.js""#,
+        r#"style = "a//b.css""#,
+        r#"style = "a\\b.css""#,
+        r#"script = "shell.js;rm""#,
+    ] {
+        let manifest = format!(
+            "id = \"org.redfin.bad.shell\"\nname = \"Bad\"\nversion = \"1.0.0\"\nkind = \"app\"\n\n[shell]\n{bad}\n"
+        );
+        assert!(
+            ModuleManifest::from_toml_str(&manifest).is_err(),
+            "expected bad shell path to be rejected: {bad}"
+        );
+    }
+}

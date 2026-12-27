@@ -1,6 +1,7 @@
 //! Pure-std HTTP/1.1 + WebSocket server for `redfin-api-daemon`.
 
 pub mod services;
+pub mod store;
 pub mod ws;
 
 use std::collections::HashMap;
@@ -84,6 +85,11 @@ impl ApiServer {
             apps_dirs.push(data_apps_dir.clone());
         }
 
+        let data_modules_dir = cfg.data_dir.join("modules");
+        let mut modules_dirs = cfg.modules_dirs;
+        modules_dirs.retain(|p| p != &data_modules_dir);
+        modules_dirs.push(data_modules_dir);
+
         let state = Arc::new(DaemonState {
             board,
             bus_sock: cfg.bus_sock,
@@ -93,7 +99,7 @@ impl ApiServer {
             settings: SettingsStore::load(&cfg.data_dir),
             data_dir: cfg.data_dir,
             apps: AppRegistry::new(apps_dirs, data_apps_dir),
-            modules: ModuleRegistry::new(cfg.modules_dirs),
+            modules: ModuleRegistry::new(modules_dirs),
             events: Arc::new(WsEventHub::new()),
             mock_backend: Mutex::new(Default::default()),
             shutdown: Arc::new(AtomicBool::new(false)),
@@ -344,6 +350,55 @@ fn handle_connection(stream: TcpStream, state: Arc<DaemonState>) {
         return;
     }
 
+    if (req.method == "GET" || req.method == "HEAD")
+        && let Some(rest) = req.path.strip_prefix("/modules/")
+    {
+        let (module_id, rel) = match rest.split_once('/') {
+            Some((id, path)) if !id.is_empty() && !path.is_empty() => (id, path),
+            _ => {
+                let _ = write_response(
+                    &mut writer,
+                    404,
+                    "Not Found",
+                    "text/plain; charset=utf-8",
+                    b"module file not found",
+                    &[],
+                );
+                return;
+            }
+        };
+        if store::validate_id("module", module_id).is_err() {
+            let _ = write_response(
+                &mut writer,
+                403,
+                "Forbidden",
+                "text/plain; charset=utf-8",
+                b"invalid module id",
+                &[],
+            );
+            return;
+        }
+        match state.modules.module_web_root(module_id) {
+            Some(root) => serve_module_file(
+                &root,
+                rel,
+                req.method == "HEAD",
+                &mut writer,
+            ),
+            None => {
+                let _ = write_response(
+                    &mut writer,
+                    404,
+                    "Not Found",
+                    "text/plain; charset=utf-8",
+                    b"module not found",
+                    &[],
+                );
+            }
+        }
+        return;
+    }
+
     // KaiOS-style vhost routing: Host: <app>.localhost[:port]
     if (req.method == "GET" || req.method == "HEAD")
         && let Some(host) = req.headers.get("host")
@@ -560,6 +615,93 @@ fn percent_decode(input: &str) -> Option<String> {
         }
     }
     String::from_utf8(out).ok()
+}
+
+/// Serve a file from an installed module directory with strict path and
+/// symlink checks. Intended for module-declared shell extension assets.
+fn serve_module_file(root_dir: &Path, raw_rel: &str, head_only: bool, writer: &mut TcpStream) {
+    let deny = |writer: &mut TcpStream, status: u16, reason: &str, msg: &'static [u8]| {
+        let _ = write_response(writer, status, reason, "text/plain; charset=utf-8", msg, &[]);
+    };
+    let Some(decoded) = percent_decode(raw_rel) else {
+        deny(writer, 403, "Forbidden", b"forbidden path");
+        return;
+    };
+    if decoded.is_empty() || decoded.contains('\\') || decoded.contains('\0') {
+        deny(writer, 403, "Forbidden", b"forbidden path");
+        return;
+    }
+    let mut safe_rel = PathBuf::new();
+    for comp in Path::new(decoded.trim_start_matches('/')).components() {
+        match comp {
+            Component::Normal(seg) => safe_rel.push(seg),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                deny(writer, 403, "Forbidden", b"path traversal denied");
+                return;
+            }
+        }
+    }
+    if safe_rel.as_os_str().is_empty() {
+        deny(writer, 404, "Not Found", b"not found");
+        return;
+    }
+
+    let Ok(canon_root) = fs::canonicalize(root_dir) else {
+        deny(writer, 404, "Not Found", b"module root missing");
+        return;
+    };
+    // Never serve from a symlinked module directory or through symlinked files.
+    match fs::symlink_metadata(root_dir) {
+        Ok(meta) if meta.file_type().is_symlink() => {
+            deny(writer, 403, "Forbidden", b"symlink denied");
+            return;
+        }
+        Ok(_) => {}
+        Err(_) => {
+            deny(writer, 404, "Not Found", b"module root missing");
+            return;
+        }
+    }
+    let mut current = canon_root.clone();
+    for seg in safe_rel.iter() {
+        current.push(seg);
+        match fs::symlink_metadata(&current) {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                deny(writer, 403, "Forbidden", b"symlink denied");
+                return;
+            }
+            Ok(_) => {}
+            Err(_) => {
+                deny(writer, 404, "Not Found", b"not found");
+                return;
+            }
+        }
+    }
+    let Ok(canon_file) = fs::canonicalize(&current) else {
+        deny(writer, 404, "Not Found", b"not found");
+        return;
+    };
+    if !canon_file.starts_with(&canon_root) || !canon_file.is_file() {
+        deny(writer, 403, "Forbidden", b"path traversal denied");
+        return;
+    }
+    match fs::read(&canon_file) {
+        Ok(bytes) => {
+            let mime = mime_type_for_path(&canon_file);
+            let body = if head_only { &[][..] } else { &bytes[..] };
+            let _ = write_response_with_len(
+                writer,
+                200,
+                "OK",
+                mime,
+                body,
+                bytes.len(),
+                &cors_headers(),
+            );
+        }
+        Err(_) => deny(writer, 404, "Not Found", b"not found"),
+    }
 }
 
 fn serve_static_file(root_dir: &Path, raw_rel: &str, head_only: bool, writer: &mut TcpStream) {

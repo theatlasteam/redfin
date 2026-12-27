@@ -840,7 +840,7 @@ pub fn stage_main(board_override: Option<&Path>) -> ! {
 
     let mut services: Vec<SupervisedService> = ordered
         .into_iter()
-        .filter(|m| m.enabled)
+        .filter(|m| m.enabled && !m.exec.trim().is_empty())
         .map(|manifest| SupervisedService {
             manifest,
             child: None,

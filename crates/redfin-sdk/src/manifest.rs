@@ -146,6 +146,64 @@ fn default_true() -> bool {
     true
 }
 
+/// Validate a safe relative path used for shell extension assets.
+///
+/// Paths must be relative, use only `[A-Za-z0-9._-]` characters and `/`
+/// separators, and must not contain empty, `.` or `..` segments.
+pub fn validate_safe_relative_path(label: &str, path: &str) -> Result<(), SdkError> {
+    if path.is_empty()
+        || path.starts_with('/')
+        || path.ends_with('/')
+        || path.contains('\\')
+        || path.contains('\0')
+    {
+        return Err(SdkError::Validation(format!(
+            "shell {label} path '{path}' must be a safe relative path"
+        )));
+    }
+    for segment in path.split('/') {
+        if segment.is_empty() || segment == "." || segment == ".." {
+            return Err(SdkError::Validation(format!(
+                "shell {label} path '{path}' must be a safe relative path"
+            )));
+        }
+        if !segment
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        {
+            return Err(SdkError::Validation(format!(
+                "shell {label} path '{path}' contains unsupported characters"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Optional system-shell extension assets declared by a module (`[shell]`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShellExtension {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+}
+
+impl ShellExtension {
+    pub fn is_empty(&self) -> bool {
+        self.script.is_none() && self.style.is_none()
+    }
+
+    pub fn validate(&self) -> Result<(), SdkError> {
+        if let Some(script) = &self.script {
+            validate_safe_relative_path("script", script)?;
+        }
+        if let Some(style) = &self.style {
+            validate_safe_relative_path("style", style)?;
+        }
+        Ok(())
+    }
+}
+
 /// Declarative OS module manifest (`module.toml`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModuleManifest {
@@ -153,6 +211,7 @@ pub struct ModuleManifest {
     pub name: String,
     pub version: String,
     pub kind: ModuleKind,
+    #[serde(default)]
     pub exec: String,
     #[serde(default)]
     pub args: Vec<String>,
@@ -170,6 +229,12 @@ pub struct ModuleManifest {
     pub priority: i32,
     #[serde(default)]
     pub env: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "ShellExtension::is_empty")]
+    pub shell: ShellExtension,
+    /// Optional safe relative directory exposed as read-only web assets under
+    /// `/modules/<id>/<path>` (for example the built-in `org.redfin.uikit`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assets: Option<String>,
 }
 
 impl ModuleManifest {
@@ -191,8 +256,16 @@ impl ModuleManifest {
         if self.name.trim().is_empty() {
             return Err(SdkError::Validation("module name must not be empty".into()));
         }
-        if self.exec.trim().is_empty() {
-            return Err(SdkError::Validation("module exec must not be empty".into()));
+        // Declarative/app-only modules (kind = "app") ship web apps without a
+        // supervised executable; service/runtime modules still require `exec`.
+        if self.exec.trim().is_empty() && self.kind != ModuleKind::App {
+            return Err(SdkError::Validation(
+                "module exec must not be empty (except for kind = \"app\")".into(),
+            ));
+        }
+        self.shell.validate()?;
+        if let Some(assets) = &self.assets {
+            validate_safe_relative_path("assets", assets)?;
         }
         Ok(())
     }

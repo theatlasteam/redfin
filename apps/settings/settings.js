@@ -188,6 +188,19 @@ wifi(c){
   if(!w.enabled)return;
   if(w.ssid)c.append(group(info('Network',w.ssid),info('IP address',w.ip_address),info('Signal',w.signal_dbm==null?null:w.signal_dbm+' dBm')),button('Disconnect','wide',()=>run(()=>rf.wifi.disconnect())));
   const results=h('div','content');
+  clearInterval(PAGES._wifiTimer);
+  PAGES._wifiTimer=setInterval(async()=>{
+    if(!c.isConnected){clearInterval(PAGES._wifiTimer);return}
+    if(scrim.classList.contains('open')||stack.at(-1)?.id!=='wifi')return;
+    try{
+      const next=await rf.wifi.getStatus();
+      const prev=D.wifi||{};
+      if(next.state!==prev.state||next.ssid!==prev.ssid||next.ip_address!==prev.ip_address||next.enabled!==prev.enabled){
+        D.wifi=next;S.wifi=next.enabled;S.ssid=next.ssid;apply();
+        if(stack.at(-1)?.id==='wifi')render(stack.at(-1));
+      }
+    }catch(_){}
+  },1500);
   const scan=button('Scan networks','pri wide',async()=>{
     scan.disabled=true;unwatch(results);results.replaceChildren(note('Scanning…'));
     try{
@@ -225,8 +238,10 @@ appearance(c){
   }
   c.append(label('Accent color'),group(sw),label('Animation speed'),segment('speed',[['Slow',.25],['Normal',1],['Fast',1.5]]),label('Wallpaper'),segment('wall',[['Ember','ember'],['Abyss','abyss'],['Kelp','kelp'],['Dusk','dusk']]),label('Icon shape'),segment('shape',[['Squircle','squircle'],['Circle','circle'],['Rounded','rounded']]),label('Dock'),segment('dock',[['Glass','glass'],['Flat','flat']]),row('Explore UI kit',{go:'kit'}));
 },
-kit(c){const frame=h('iframe');frame.title='Redfin UI kit';frame.src='/apps/system/kit.html';frame.style.cssText='border:none;width:100%;height:68vh;flex:none';c.append(frame)},
+kit(c){const frame=h('iframe');frame.title='Redfin UI kit';frame.src='/modules/org.redfin.uikit/ui/preview.html';frame.style.cssText='border:none;width:100%;height:68vh;flex:none';c.append(frame)},
 modules(c){
+  const openStore=()=>parent.postMessage({type:'redfin:launch',appId:'store'},location.origin);
+  c.append(group(row('Module store',{ico:I.modules,sub:'Browse and install community modules',tap:openStore})));
   for(const [title,list] of [['System services',D.modules],['Applications',D.apps]]){
     c.append(label(title));if(!list?.length){c.append(unavailable());continue}
     c.append(group(...list.map(m=>row(m.name,{sub:m.id,value:m.kind||m.category||'App',go:'module',arg:m}))));

@@ -233,6 +233,7 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
     let mut init_bin: Option<PathBuf> = None;
     let mut sidl_dir = PathBuf::from("sidl");
     let mut apps_dir = PathBuf::from("apps");
+    let mut modules_dir = PathBuf::from("modules");
     let mut targets_dir = PathBuf::from("targets");
     let mut webkit = false;
     let mut sparse = false;
@@ -253,6 +254,7 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
             "--init-bin" => init_bin = Some(PathBuf::from(next_val(args, &mut i, "--init-bin")?)),
             "--sidl-dir" => sidl_dir = PathBuf::from(next_val(args, &mut i, "--sidl-dir")?),
             "--apps-dir" => apps_dir = PathBuf::from(next_val(args, &mut i, "--apps-dir")?),
+            "--modules-dir" => modules_dir = PathBuf::from(next_val(args, &mut i, "--modules-dir")?),
             "--targets-dir" => {
                 targets_dir = PathBuf::from(next_val(args, &mut i, "--targets-dir")?)
             }
@@ -288,6 +290,7 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
     cfg.init_bin = init_bin;
     cfg.sidl_dir = sidl_dir;
     cfg.apps_dir = apps_dir;
+    cfg.modules_dir = modules_dir;
     cfg.targets_dir = targets_dir;
     cfg.webkit = webkit;
     cfg.sparse = sparse;

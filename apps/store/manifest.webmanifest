@@ -1,0 +1,22 @@
+{
+  "id": "store",
+  "name": "Module Store",
+  "short_name": "Store",
+  "description": "Browse and install community modules and apps for Redfin.",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "capabilities": [
+    "modules.manage",
+    "apps.manage"
+  ],
+  "theme_color": "#3E82F7",
+  "background_color": "#0A0B0F",
+  "category": "system",
+  "system_app": true
+}

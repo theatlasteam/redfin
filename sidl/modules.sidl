@@ -12,12 +12,41 @@ service modules "org.redfin.modules" capability "modules.manage" {
     capabilities: Vec<String>
   }
 
+  struct StoreModule {
+    id: String,
+    name: String,
+    version: String,
+    description: String,
+    author: String,
+    kind: String,
+    category: String,
+    icon: Option<String>,
+    apps: Vec<String>,
+    service: bool,
+    installed: bool,
+    installed_version: Option<String>,
+    update_available: bool
+  }
+
+  struct ShellExtension {
+    module: String,
+    name: String,
+    version: String,
+    script: Option<String>,
+    style: Option<String>
+  }
+
   method list() -> Vec<ModuleInfo>
   method get(id: String) -> Option<ModuleInfo>
   method start(id: String) -> bool
   method stop(id: String) -> bool
   method restart(id: String) -> bool
   method set_enabled(id: String, enabled: bool) -> bool
+  method store_catalog() -> Vec<StoreModule>
+  method store_install(id: String) -> StoreModule
+  method store_remove(id: String) -> bool
+  method shell_extensions() -> Vec<ShellExtension>
 
   event state_changed(module: ModuleInfo)
+  event store_changed(id: String, installed: bool, version: Option<String>)
 }

@@ -46,3 +46,55 @@
 #device>.gesture {z-index:8}
 #device[data-shape="circle"] :is(.ic,.art) img {border-radius:50%}
 #device[data-shape="rounded"] :is(.ic,.art) img {border-radius:24%}
+
+/* Keep the home palette legible over all four wallpaper colors. */
+#pages .widget {position:relative;overflow:hidden;min-width:0;padding:17px;gap:5px;
+  background:linear-gradient(145deg,#292438dc,#14121de8);border-color:#ffffff30;
+  box-shadow:inset 0 1px #ffffff0a,0 5px 12px #17081d24}
+#pages .time-card {background:linear-gradient(135deg,#fff9ecfa,#fff1ebeb);color:#241d29}
+.time-card:after {content:'';position:absolute;width:100px;height:100px;border:15px solid #db664512;
+  border-radius:50%;right:-70px;top:-64px;box-shadow:0 0 0 12px #db664509;pointer-events:none}
+.widget small {opacity:.85;font-size:13px;font-weight:400;line-height:1.2}
+.widget b {font-size:clamp(34px,12vw,48px);font-weight:450;letter-spacing:-.055em}
+#wDay {color:#a73a2b;opacity:1;font-weight:550}
+.power-card {--charge:#94edc3}
+.power-card.low {--charge:#ffad80}
+.meter {display:block;width:100%;height:7px;border-radius:10px;background:#ffffff26;overflow:hidden}
+.meter i {display:block;width:0;height:100%;background:var(--charge);border-radius:inherit}
+#wPower {color:var(--charge);opacity:1}
+#pages .app-btn {font-weight:400;gap:7px}
+.app-btn .lbl {max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#dock:not(.flat) {background:linear-gradient(125deg,#ffffff2b,#ffffff14);border-color:#ffffff30}
+.fast.light #drawer {background:var(--bg)}
+.light #drawer .app-btn {text-shadow:none}
+.light #device.drawer-open:has(#lock[style*="display: none"]) #status {color:var(--text);text-shadow:none}
+#drawerHead h2,.shade-heading {display:flex;align-items:center;justify-content:space-between;margin:0 2px 14px}
+#drawerHead h2 {letter-spacing:-.04em;font-size:34px}
+#appCount {font-size:14px;letter-spacing:0;background:var(--fill);color:var(--sub);padding:5px 12px;border-radius:20px}
+.finder {display:flex;align-items:center;background:var(--fill);border-radius:24px;padding-left:16px}
+.finder:focus-within {box-shadow:inset 0 0 0 2px var(--accent)}
+.finder svg {width:20px;fill:none;stroke:var(--sub);stroke-width:2;stroke-linecap:round}
+#search {background:none;min-width:0;height:46px;padding:0 12px}
+#noApps {text-align:center;color:var(--sub);margin-top:32px}
+.shade-heading {margin:9px 5px 16px;font-size:14px}
+.shade-heading strong {font-weight:500}
+#shadeBattery {color:var(--sub);font-size:13px}
+#tiles .tile svg {width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#tiles .tile {font-size:14px;padding:0 12px}
+@media(max-width:340px),(max-height:640px){
+  #pages .widget {height:120px;padding:12px 14px}
+  .widget b {font-size:32px}
+  .ic {width:54px;height:54px}
+  .page {gap:13px 4px}
+}
+/* Rearranging home tiles */
+.tile-dragging {cursor:grabbing}
+.app-btn.drag-placeholder {opacity:.4}
+.app-btn.drag-placeholder .ic {transform:scale(.88);filter:none;outline:2px dashed #ffffff66;outline-offset:4px;border-radius:18px}
+.app-btn.drag-placeholder .lbl {opacity:.45}
+.drag-ghost {position:fixed;left:0;top:0;z-index:60;pointer-events:none;display:flex;flex-direction:column;
+  align-items:center;gap:7px;color:#fff;font-size:12px;font-weight:400;text-shadow:0 1px 4px #000a;
+  transform-origin:center;will-change:transform;opacity:.96}
+.drag-ghost .ic {filter:drop-shadow(0 12px 16px #0009);transition:none}
+.drag-ghost .lbl {max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drag-ghost-dock .lbl {display:none}

@@ -46,6 +46,8 @@ fn make_module(
         enabled: true,
         priority,
         env: BTreeMap::new(),
+                shell: Default::default(),
+                assets: None,
     }
 }
 

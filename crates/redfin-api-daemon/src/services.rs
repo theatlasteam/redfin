@@ -297,6 +297,10 @@ impl AppRegistry {
         }
     }
 
+    pub fn data_apps_dir(&self) -> &Path {
+        &self.data_apps_dir
+    }
+
     pub fn get(&self, id: &str) -> Option<DiscoveredApp> {
         self.apps.lock().ok().and_then(|g| g.get(id).cloned())
     }
@@ -381,6 +385,8 @@ pub struct ModuleRecord {
     pub enabled: bool,
     pub running: bool,
     pub pid: Option<u32>,
+    #[serde(skip)]
+    pub root_dir: PathBuf,
 }
 
 impl ModuleRecord {
@@ -403,6 +409,10 @@ impl ModuleRecord {
             "provides": self.manifest.provides,
             "requires": self.manifest.requires,
             "capabilities": self.manifest.capabilities.iter().map(Capability::as_str).collect::<Vec<_>>(),
+            "shell": {
+                "script": self.manifest.shell.script,
+                "style": self.manifest.shell.style,
+            },
         })
     }
 }
@@ -450,6 +460,7 @@ impl ModuleRegistry {
                                 enabled,
                                 running: false,
                                 pid: None,
+                                root_dir: entry_path,
                             },
                         );
                     }
@@ -481,8 +492,74 @@ impl ModuleRegistry {
             .unwrap_or_default()
     }
 
+    /// Data-partition module directory (last configured dir, e.g. `/data/redfin/modules`).
+    pub fn data_modules_dir(&self) -> &Path {
+        self.modules_dirs
+            .last()
+            .map(PathBuf::as_path)
+            .unwrap_or_else(|| Path::new("/data/redfin/modules"))
+    }
+
     pub fn get(&self, id: &str) -> Option<ModuleRecord> {
         self.modules.lock().ok().and_then(|g| g.get(id).cloned())
+    }
+
+    /// True if `id` is provided by a stock (non-data) module directory.
+    pub fn has_stock_module(&self, id: &str) -> bool {
+        let data_dir = self.data_modules_dir();
+        self.get(id)
+            .is_some_and(|rec| !rec.root_dir.starts_with(data_dir))
+    }
+
+    /// Root directory served for `/modules/<id>/<path>`.
+    /// Modules declaring `assets = "dir"` expose that directory (including
+    /// built-in modules such as the UI kit); shell extensions continue to
+    /// expose their own root directory from the data partition.
+    pub fn module_web_root(&self, id: &str) -> Option<PathBuf> {
+        let rec = self.get(id)?;
+        if !rec.enabled {
+            return None;
+        }
+        if rec.manifest.assets.is_some() {
+            return Some(rec.root_dir);
+        }
+        if rec.manifest.shell.is_empty() {
+            return None;
+        }
+        let data_dir = self.data_modules_dir();
+        if rec.root_dir.starts_with(data_dir) {
+            Some(rec.root_dir)
+        } else {
+            None
+        }
+    }
+
+    /// Descriptors for enabled installed modules that extend the system shell.
+    pub fn shell_extensions(&self) -> Vec<Value> {
+        let data_dir = self.data_modules_dir();
+        let mut records: Vec<ModuleRecord> = self
+            .list()
+            .into_iter()
+            .filter(|rec| {
+                rec.enabled
+                    && !rec.manifest.shell.is_empty()
+                    && rec.root_dir.starts_with(data_dir)
+            })
+            .collect();
+        records.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
+        records
+            .into_iter()
+            .map(|rec| {
+                let url = |asset: &str| format!("/modules/{}/{}", rec.manifest.id, asset);
+                json!({
+                    "module": rec.manifest.id,
+                    "name": rec.manifest.name,
+                    "version": rec.manifest.version,
+                    "script": rec.manifest.shell.script.as_deref().map(&url),
+                    "style": rec.manifest.shell.style.as_deref().map(&url),
+                })
+            })
+            .collect()
     }
 
     pub fn set_running(&self, id: &str, running: bool) -> Option<ModuleRecord> {
@@ -1122,6 +1199,33 @@ impl DaemonState {
                         RpcError::invalid_params(format!("module not found: {mod_id}")),
                     ),
                 }
+            }
+            "store_catalog" | "store_list" | "store_refresh" => {
+                match self.store_catalog() {
+                    Ok(list) => RpcResponse::ok(id, Value::Array(list)),
+                    Err(err) => RpcResponse::err(id, RpcError::internal(err)),
+                }
+            }
+            "store_install" | "install_from_store" => {
+                let Some(mod_id) = params.get("id").and_then(Value::as_str) else {
+                    return RpcResponse::err(id, RpcError::invalid_params("missing string 'id'"));
+                };
+                match self.store_install(mod_id) {
+                    Ok(info) => RpcResponse::ok(id, info),
+                    Err(err) => RpcResponse::err(id, RpcError::internal(err)),
+                }
+            }
+            "store_remove" | "store_uninstall" => {
+                let Some(mod_id) = params.get("id").and_then(Value::as_str) else {
+                    return RpcResponse::err(id, RpcError::invalid_params("missing string 'id'"));
+                };
+                match self.store_remove(mod_id) {
+                    Ok(ok) => RpcResponse::ok(id, json!(ok)),
+                    Err(err) => RpcResponse::err(id, RpcError::invalid_params(err)),
+                }
+            }
+            "shell_extensions" | "shell_list" => {
+                RpcResponse::ok(id, Value::Array(self.modules.shell_extensions()))
             }
             other => RpcResponse::err(id, RpcError::method_not_found(other)),
         }

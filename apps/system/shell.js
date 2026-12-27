@@ -33,6 +33,23 @@ const cfg=Object.assign({fast:true,light:false,accent:'#3E82F7',wall:'ember',sha
   clock24:ftu.clock24??true, wifi:ftu.wifiConnected??true, dnd:false, torch:false, night:false,
   },load('redfin.cfg',{}));
 cfg.lock=ftu.lockSecret ? {type:ftu.lockType.split(' ')[0].toLowerCase(),secret:ftu.lockSecret} : null;
+const shellListeners=new Map();
+function shellState(){
+  return {appOpen:!!current,appId:current?.id||null,drawerOpen,shadeOpen,locked:!!lock&&lock.style.display!=='none'};
+}
+function emitShell(event,detail){
+  const ev={type:event,state:shellState(),...(detail||{})};
+  const list=shellListeners.get(event);
+  if(list)for(const fn of [...list]){try{fn(ev)}catch(e){console.warn('[redfin] shell listener failed',e)}}
+  const all=shellListeners.get('*');
+  if(all)for(const fn of [...all]){try{fn(ev)}catch(e){console.warn('[redfin] shell listener failed',e)}}
+}
+function onShellEvent(event,fn){
+  if(typeof event!=='string'||!event||typeof fn!=='function')throw new TypeError('on(event, fn) requires an event name and function');
+  const list=shellListeners.get(event)||new Set();
+  list.add(fn);shellListeners.set(event,list);
+  return ()=>list.delete(fn);
+}
 
 /* ---------- spring engine ---------- */
 const live=new Set();let raf=0,last=0;
@@ -86,48 +103,280 @@ function drag(node,{start,move,end}){
 }
 
 // App implementations run in their own documents. The registry owns identity and entry points.
-const registry=new Map(installed.filter(a=>/^[a-zA-Z0-9._-]+$/.test(a.id)&&a.category!=='input-method'&&!['setup','system','homescreen'].includes(a.id)).map(a=>[a.id,a]));
-const NAMES=Object.fromEntries([...registry].map(([id,a])=>[id,a.short_name||a.name]));
+const isShellApp=a=>!!a&&typeof a.id==='string'&&/^[a-zA-Z0-9._-]+$/.test(a.id)&&a.category!=='input-method'&&!['setup','system','homescreen'].includes(a.id);
+const registry=new Map();
+let NAMES={};
 const escapeText=t=>{const node=document.createElement('span');node.textContent=t;return node.innerHTML};
-const ICONS=Object.fromEntries([...registry].map(([id,a])=>{
-  const file=a.icons?.[0]?.src||'icon.svg';
-  const url=`/apps/${id}/${file.split('/').map(encodeURIComponent).join('/')}`;
-  const dynamic=file.endsWith('.live.svg');
-  if(dynamic)loadIconTemplate(url);
-  return [id,`<img alt="" src="${url}" ${dynamic?`data-template="${url}"`:''}>`];
-}));
+let ICONS={};
+function rebuildAppMeta(){
+  NAMES=Object.fromEntries([...registry].map(([id,a])=>[id,a.short_name||a.name]));
+  ICONS=Object.fromEntries([...registry].map(([id,a])=>{
+    const file=a.icons?.[0]?.src||'icon.svg';
+    const url=`/apps/${id}/${file.split('/').map(encodeURIComponent).join('/')}`;
+    const dynamic=file.endsWith('.live.svg');
+    if(dynamic)loadIconTemplate(url);
+    return [id,`<img alt="" src="${url}" ${dynamic?`data-template="${url}"`:''}>`];
+  }));
+}
+for(const a of installed)if(isShellApp(a))registry.set(a.id,a);
+rebuildAppMeta();
 const device=$('#device'),home=$('#home'),pages=$('#pages'),dock=$('#dock');
+const LAYOUT_KEY='redfin.layout';
 const appBtn=id=>`<button class="app-btn" data-app="${id}"><span class="ic">${ICONS[id]}</span><span class="lbl">${escapeText(NAMES[id])}</span></button>`;
-pages.innerHTML=`<div class="page">
- <button class="widget" data-app="clock"><small id="wDate"></small><b id="wTime"></b><small>Redfin OS</small></button>
- <button class="widget" data-app="weather"><small>Moscow (sample)</small><b>18°</b><small>Partly cloudy<br>H 21° L 12°</small></button>
- ${layout.pages[0].filter(id=>registry.has(id)).map(appBtn).join('')}</div>
- <div class="page">${layout.pages[1].filter(id=>registry.has(id)).map(appBtn).join('')}</div>`;
-dock.innerHTML=layout.dock.filter(id=>registry.has(id)).map(appBtn).join('');
+const WIDGETS=`<button class="widget time-card" data-app="clock"><small id="wDay"></small><b id="wTime"></b><small id="wDate"></small></button>
+ <button class="widget power-card" data-app="settings" aria-label="Battery and settings"><small>Battery</small><b id="wLevel">—</b><span class="meter"><i></i></span><small id="wPower">Checking…</small></button>`;
+
+// Saved layouts may be partial, stale, or contain removed apps. Keep only installed
+// apps, drop duplicates/widgets, preserve two pages, and append anything missing so
+// every installed app stays reachable.
+function normalizeLayout(raw,reg){
+  const seen=new Set();
+  const use=id=>{if(typeof id!=='string'||!reg.has(id)||seen.has(id))return false;seen.add(id);return true};
+  const src=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
+  const dock=Array.isArray(src.dock)?src.dock.filter(use):[];
+  const savedPages=Array.isArray(src.pages)?src.pages:[];
+  const outPages=[];
+  for(let i=0;i<2;i++){
+    const list=Array.isArray(savedPages[i])?savedPages[i]:[];
+    outPages.push(list.filter(use));
+  }
+  for(const id of reg.keys()){
+    if(seen.has(id))continue;
+    seen.add(id);
+    outPages[1].push(id);
+  }
+  return {dock,pages:outPages};
+}
+const savedLayout=load(LAYOUT_KEY,null);
+const initialLayout=savedLayout&&typeof savedLayout==='object'&&!Array.isArray(savedLayout)?savedLayout:layout;
+let layoutState=normalizeLayout(initialLayout,registry);
+pages.innerHTML=`<div class="page">${WIDGETS}</div><div class="page"></div>`;
+function renderLayout(state=layoutState){
+  $$('.page',pages).forEach((pageEl,i)=>{
+    // Widgets live permanently in page 0, so only rebuild the app tiles.
+    $$('.app-btn',pageEl).forEach(node=>node.remove());
+    pageEl.insertAdjacentHTML('beforeend',(state.pages[i]||[]).filter(id=>registry.has(id)).map(appBtn).join(''));
+  });
+  dock.innerHTML=state.dock.filter(id=>registry.has(id)).map(appBtn).join('');
+}
+renderLayout();
 $('#drawerGrid').innerHTML=Object.keys(NAMES).sort((a,b)=>NAMES[a].localeCompare(NAMES[b])).map(appBtn).join('');
 $('#dots').innerHTML='<i class="on"></i><i></i>';
-$('#search').oninput=e=>$$('#drawerGrid .app-btn').forEach(b=>b.style.display=NAMES[b.dataset.app].toLowerCase().includes(e.target.value.toLowerCase())?'':'none');
+function filterApps(){
+  const query=$('#search').value.trim().toLowerCase();let count=0;
+  for(const b of $$('#drawerGrid .app-btn')){
+    const match=NAMES[b.dataset.app].toLowerCase().includes(query);
+    b.style.display=match?'':'none';if(match)count++;
+  }
+  $('#appCount').textContent=count;$('#noApps').hidden=count>0;$('#drawerGrid').scrollTop=0;
+}
+$('#search').oninput=filterApps;filterApps();
+
+function syncAppRegistry(list){
+  const next=new Map((Array.isArray(list)?list:[]).filter(isShellApp).map(a=>[a.id,a]));
+  if(current&&!next.has(current.id))closeApp();
+  if(pendingApp&&!next.has(pendingApp))pendingApp=null;
+  registry.clear();
+  for(const [id,a] of next)registry.set(id,a);
+  rebuildAppMeta();
+  $('#drawerGrid').innerHTML=Object.keys(NAMES).sort((a,b)=>NAMES[a].localeCompare(NAMES[b])).map(appBtn).join('');
+  layoutState=normalizeLayout(layoutState,registry);
+  renderLayout();
+  filterApps();
+}
+let appsRefreshTimer=0,refreshingApps=false,appsRefreshAgain=false;
+async function refreshApps(){
+  if(refreshingApps){appsRefreshAgain=true;return}
+  refreshingApps=true;
+  try{syncAppRegistry(await redfin.apps.list())}
+  catch(e){console.warn('[redfin] app registry refresh failed',e)}
+  finally{refreshingApps=false;if(appsRefreshAgain){appsRefreshAgain=false;refreshApps()}}
+}
+function scheduleAppRefresh(){
+  clearTimeout(appsRefreshTimer);
+  appsRefreshTimer=setTimeout(refreshApps,60);
+}
 
 let page=0;
 const pageS=new Spring([0],260,25,([x])=>pages.style.transform=`translateX(${x}px)`);
 function goPage(i,v=0){page=clamp(i,0,1);pageS.to([-page*device.clientWidth],[v]);$$('#dots i').forEach((d,n)=>d.classList.toggle('on',n===page))}
 
+/* ---------- rearrangeable home tiles ---------- */
+let tilePress=null,activeDrag=null,tileDragging=false,suppressClick=false;
+const LONG_PRESS=320;
+function tileAppButton(target){
+  const btn=target?.closest?.('.app-btn');
+  if(!btn||btn.closest('.widget')||btn.closest('#drawer'))return null;
+  return btn.closest('#pages')||btn.closest('#dock')?btn:null;
+}
+function stopPressListeners(){
+  removeEventListener('pointermove',pressMove);
+  removeEventListener('pointerup',pressUp);
+  removeEventListener('pointercancel',pressUp);
+}
+function cancelTilePress(p){
+  if(!p)return;
+  if(p.timer){clearTimeout(p.timer);p.timer=0}
+  if(p.active)return;
+  if(tilePress===p)tilePress=null;
+  stopPressListeners();
+}
+function pressMove(ev){
+  const p=tilePress;if(!p||ev.pointerId!==p.pointerId||p.active)return;
+  if(Math.hypot(ev.clientX-p.sx,ev.clientY-p.sy)>8)cancelTilePress(p);
+}
+function pressUp(ev){
+  const p=tilePress;if(!p||ev.pointerId!==p.pointerId)return;
+  cancelTilePress(p);
+}
+function tilePointerDown(e){
+  if(tileDragging||e.button||e.isPrimary===false||device.classList.contains('app-active'))return;
+  const btn=tileAppButton(e.target);if(!btn)return;
+  const rect=btn.getBoundingClientRect();
+  const fromDock=!!btn.closest('#dock');
+  const p={btn,pointerId:e.pointerId,sx:e.clientX,sy:e.clientY,ox:e.clientX-rect.left,oy:e.clientY-rect.top,rect,fromDock,timer:0,active:false};
+  p.timer=setTimeout(()=>{p.timer=0;if(tilePress===p&&!tileDragging)activateTileDrag(p)},LONG_PRESS);
+  tilePress=p;
+  addEventListener('pointermove',pressMove);
+  addEventListener('pointerup',pressUp);
+  addEventListener('pointercancel',pressUp);
+}
+function positionGhost(d,x,y){
+  d.ghost.style.transform=`translate3d(${x-d.ox}px,${y-d.oy}px,0) scale(1.08)`;
+}
+function activateTileDrag(p){
+  stopPressListeners();
+  tilePress=null;
+  const btn=p.btn;
+  p.active=true;
+  tileDragging=true;
+  home.classList.add('tile-dragging');
+  btn.classList.add('drag-placeholder');
+  const ghost=btn.cloneNode(true);
+  ghost.classList.remove('drag-placeholder');
+  ghost.classList.add('drag-ghost');
+  if(p.fromDock)ghost.classList.add('drag-ghost-dock');
+  ghost.removeAttribute('data-app');
+  ghost.setAttribute('aria-hidden','true');
+  ghost.style.width=p.rect.width+'px';
+  ghost.style.height=p.rect.height+'px';
+  document.body.append(ghost);
+  const d={p,btn,ghost,ox:p.ox,oy:p.oy};
+  activeDrag=d;
+  positionGhost(d,p.sx,p.sy);
+  addEventListener('pointermove',dragMove);
+  addEventListener('pointerup',dragUp);
+  addEventListener('pointercancel',dragUp);
+  suppressClick=true;
+  try{navigator.vibrate?.(10)}catch{}
+}
+function tileDropCandidates(container,source){return $$('.app-btn',container).filter(n=>n!==source)}
+function placeTile(d,container,zone,x,y){
+  const source=d.btn;
+  const candidates=tileDropCandidates(container,source);
+  let ref=null;
+  if(candidates.length){
+    let best=candidates[0],bestDist=Infinity;
+    for(const c of candidates){
+      const r=c.getBoundingClientRect();
+      const cx=r.left+r.width/2,cy=r.top+r.height/2;
+      const dist=Math.hypot(x-cx,y-cy);
+      if(dist<bestDist){bestDist=dist;best=c}
+    }
+    const r=best.getBoundingClientRect();
+    const cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const after=zone==='dock'?x>cx:(y>cy||(Math.abs(y-cy)<=r.height/2&&x>cx));
+    ref=after?best.nextSibling:best;
+  }
+  if(source.parentNode===container){
+    if(ref===source.nextSibling)return;
+    if(ref===null&&!source.nextSibling)return;
+  }
+  // Never insert before the fixed widgets on page 0.
+  if(container.classList.contains('page')&&ref&&ref.classList?.contains('widget'))return;
+  container.insertBefore(source,ref);
+}
+function updateTileDrag(d,x,y){
+  const rect=device.getBoundingClientRect();
+  const dockRect=dock.getBoundingClientRect();
+  const overDock=x>=dockRect.left-8&&x<=dockRect.right+8&&y>=dockRect.top-16&&y<=dockRect.bottom+24;
+  const edge=(!overDock&&Math.abs(y-(rect.top+rect.height/2))<rect.height/2+20)
+    ? (x<rect.left+32&&page>0?-1:x>rect.right-32&&page<1?1:0) : 0;
+  if(edge!==d.edgeDir){
+    clearTimeout(d.edgeTimer);d.edgeTimer=0;d.edgeDir=edge;
+    if(edge){
+      const fromPage=page;
+      d.edgeTimer=setTimeout(()=>{
+        if(activeDrag!==d)return;
+        d.edgeDir=0;d.edgeTimer=0;
+        if(page!==fromPage)return;
+        goPage(page+edge);
+        const pageEl=pages.children[page];
+        if(pageEl&&d.x!=null)placeTile(d,pageEl,'page',d.x,d.y);
+      },380);
+    }
+  }
+  if(overDock){clearTimeout(d.edgeTimer);d.edgeTimer=0;d.edgeDir=0;placeTile(d,dock,'dock',x,y);return}
+  if(x<rect.left-30||x>rect.right+30||y<rect.top-30||y>rect.bottom+30)return;
+  const pageEl=pages.children[page];
+  if(pageEl)placeTile(d,pageEl,'page',x,y);
+}
+function dragMove(ev){
+  const d=activeDrag;if(!d||ev.pointerId!==d.p.pointerId)return;
+  d.x=ev.clientX;d.y=ev.clientY;
+  positionGhost(d,ev.clientX,ev.clientY);
+  updateTileDrag(d,ev.clientX,ev.clientY);
+}
+function readDomLayout(){
+  return {
+    dock:$$('.app-btn',dock).map(b=>b.dataset.app),
+    pages:$$('.page',pages).map(p=>$$('.app-btn',p).map(b=>b.dataset.app)),
+  };
+}
+function finishTileDrag(d,cancelled){
+  clearTimeout(d.edgeTimer);
+  removeEventListener('pointermove',dragMove);
+  removeEventListener('pointerup',dragUp);
+  removeEventListener('pointercancel',dragUp);
+  d.ghost.remove();
+  d.btn.classList.remove('drag-placeholder');
+  home.classList.remove('tile-dragging');
+  activeDrag=null;
+  tileDragging=false;
+  if(cancelled){
+    renderLayout(layoutState);
+  }else{
+    layoutState=normalizeLayout(readDomLayout(),registry);
+    save(LAYOUT_KEY,layoutState);
+    renderLayout(layoutState);
+  }
+  suppressClick=true;
+  setTimeout(()=>{suppressClick=false},180);
+}
+function dragUp(ev){
+  const d=activeDrag;if(!d||ev.pointerId!==d.p.pointerId)return;
+  finishTileDrag(d,ev.type==='pointercancel');
+}
+for(const container of [pages,dock])container.addEventListener('pointerdown',tilePointerDown);
+home.addEventListener('contextmenu',e=>{if(tileAppButton(e.target))e.preventDefault()});
+
 const drawer=$('#drawer');
 const drawS=new Spring([1.05],280,29,([p])=>{drawer.style.transform=`translateY(${p*100}%)`;drawer.style.visibility=p>1.02?'hidden':''},.001);
 drawS.set([1.05]);
 let drawerOpen=false,launchGeneration=0;
-function setDrawer(o,v=0){drawerOpen=o;drawS.to([o?0:1.05],[v]);if(!o)$('#search').blur()}
+function setDrawer(o,v=0){const changed=drawerOpen!==o;drawerOpen=o;device.classList.toggle('drawer-open',o);drawS.to([o?0:1.05],[v]);if(!o)$('#search').blur();if(changed){emitShell('drawer',{open:o});emitShell('state')}}
 
 let axis,base;
 drag(home,{
   start(){axis=null;base=pageS.v[0]},
   move(dx,dy){
+    if(tileDragging)return;
     axis=axis||(Math.abs(dx)>Math.abs(dy)?'x':'y');
     if(axis==='x'){let x=base+dx;const min=-device.clientWidth;if(x>0)x*=.3;if(x<min)x=min+(x-min)*.3;pageS.set([x])}
     else if(dy<0)drawS.set([clamp(1+dy/(device.clientHeight*.6),0,1)]);
   },
   end(dx,dy,vx,vy,on){
-    if(!on)return;
+    if(tileDragging||!on)return;
     if(axis==='x'){const go=Math.abs(vx)>350?(vx<0?1:-1):Math.abs(dx)>device.clientWidth*.35?(dx<0?1:-1):0;goPage(page+go,vx)}
     else if(dy<0)setDrawer(dy<-120||vy<-400);
     else if(dy>60)setShade(true);
@@ -208,9 +457,11 @@ function openApp(id,where='pages'){
   w.s.to([0,0,W,H],null,w.mount);if(!cfg.fast)depth.to([1]);
   // Let the spring cover most of the distance before parsing the app document.
   w.mountTimer=setTimeout(w.mount,Math.min(280,220/cfg.speed));
+  emitShell('app-open',{id:w.id});emitShell('state');
 }
 function closeApp(vel){
   const w=current;if(!w)return;current=null;
+  emitShell('app-close',{id:w.id});emitShell('state');
   ++launchGeneration;clearTimeout(w.mountTimer);w.bar.remove();
   if(w.id==='browser')webCommand({action:'close'});
   document.activeElement?.blur();
@@ -242,7 +493,9 @@ function gesture(w,bar){
     }
   });
 }
+device.addEventListener('pointerdown',()=>{if(!tileDragging)suppressClick=false},true);
 device.addEventListener('click',e=>{
+  if(suppressClick){suppressClick=false;e.preventDefault();e.stopPropagation();return}
   const b=e.target.closest('[data-app]');if(!b)return;
   openApp(b.dataset.app,b.closest('#dock')?'dock':b.closest('#drawerGrid')?'drawerGrid':'pages');
 });
@@ -292,7 +545,7 @@ const shadeS=new Spring([0],300,27,([p])=>{
   shade.style.visibility=p<.005?'hidden':'';scrim.style.opacity=clamp(p);scrim.style.pointerEvents=p>.5?'auto':'none';
 },.001);
 shadeS.set([0]);
-function setShade(o){shadeOpen=o;if(o)syncHardware();renderTiles();shadeS.to([o?1:0]);current?.frame?.contentWindow.postMessage({type:'redfin:shade',open:o},location.origin)}
+function setShade(o){const changed=shadeOpen!==o;shadeOpen=o;if(o)syncHardware();renderTiles();shadeS.to([o?1:0]);current?.frame?.contentWindow.postMessage({type:'redfin:shade',open:o},location.origin);if(changed)emitShell('state')}
 drag($('#status'),{start:renderTiles,move(dx,dy){shadeS.set([clamp(dy/300,0,1.1)])},end(dx,dy,vx,vy,on){setShade(on?dy>100||vy>400:!shadeOpen)}});
 drag(shade,{move(dx,dy,e){if(e.target.id!=='bright'&&dy<0)shadeS.set([clamp(1+dy/300)])},end(dx,dy,vx,vy,on,e){if(on&&e.target.id!=='bright')setShade(!(dy<-70||vy<-400))}});
 $('#bright').addEventListener('pointerdown',e=>e.stopPropagation());
@@ -304,7 +557,18 @@ const displayBrightness=RedfinKit.slider($('#bright'),v=>{
     $('#dim').style.opacity=(100-v)*.007;
   },100);
 });
+function updateBattery(b){
+  const valid=Number.isFinite(b?.level),level=valid?clamp(Math.round(b.level),0,100):0;
+  const percent=valid?`${level}%`:'—';
+  $('#wLevel').textContent=percent;
+  $('#wPower').textContent=!valid?'Unavailable':level===100?'Fully charged':b.charging?'Charging':'On battery';
+  $('#shadeBattery').textContent=valid?`${b.charging?'Charging · ':''}${percent}`:'';
+  $('#batteryFill').setAttribute('width',18*level/100);
+  $('.meter i').style.width=`${level}%`;
+  $('.power-card').classList.toggle('low',valid&&!b.charging&&level<=15);
+}
 function syncHardware(){
+  if(redfin.power.getBattery)redfin.power.getBattery().then(updateBattery).catch(()=>updateBattery(null));else updateBattery(null);
   redfin.power.getBrightness().then(v=>displayBrightness(v*100/255)).catch(console.warn);
   redfin.wifi.getStatus().then(w=>{cfg.wifi=w.enabled;apply()}).catch(console.warn);
 }
@@ -340,10 +604,12 @@ const lockS=new Spring([0],240,27,([y])=>{lock.style.transform=`translateY(${y}p
 function unlock(v=0){
   lockS.to([-device.clientHeight],[v],()=>lock.style.display='none');
   if(!cfg.fast)home.animate([{scale:1.18,opacity:0},{scale:1,opacity:1}],{duration:700,easing:'cubic-bezier(.25,1.35,.5,1)'});
+  emitShell('state');
 }
 function showLock(){
   setShade(false);setDrawer(false);lock.style.display='';auth.className='';$('#hint').style.display='';
   lockS.set([-device.clientHeight]);lockS.to([0]);
+  emitShell('state');
 }
 function showAuth(){
   const {type,secret}=cfg.lock;let val='';
@@ -407,7 +673,10 @@ function tickIcons(){
   refreshIcons(d);
   const date=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
   $('#stTime').textContent=$('#wTime').textContent=$('#lockTime').textContent=hhmm(d).replace(/ [AP]M/,'');
-  $('#wDate').textContent=$('#lockDate').textContent=date;
+  $('#lockDate').textContent=date;
+  $('#wDay').textContent=d.toLocaleDateString('en-US',{weekday:'long'});
+  $('#wDate').textContent=d.toLocaleDateString('en-US',{month:'long',day:'numeric'})+(cfg.clock24?'':' · '+(d.getHours()<12?'AM':'PM'));
+  $('#shadeDate').textContent=d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
 }
 addEventListener('resize',()=>{
   pageS.set([-page*device.clientWidth]);
@@ -421,8 +690,89 @@ function scheduleClock(){
   clockTimer=setTimeout(()=>{tickIcons();scheduleClock()},delay-Date.now()%delay+10);
 }
 scheduleClock();
+redfin.power.on?.('battery_changed',updateBattery);
 syncHardware();
+
+/* ---------- shell extension API + module loading ---------- */
+window.RedfinShell={
+  version:'1.0',
+  back(){
+    if(shadeOpen){setShade(false);return true}
+    if(current){closeApp();return true}
+    if(drawerOpen){setDrawer(false);return true}
+    return false;
+  },
+  closeApp(){if(current)closeApp()},
+  home(){
+    pendingApp=null;
+    setShade(false);
+    if(current)closeApp();
+    if(drawerOpen)setDrawer(false);
+  },
+  toggleDrawer(){
+    if(current){pendingApp=null;closeApp();setDrawer(true)}
+    else setDrawer(!drawerOpen);
+  },
+  setDrawer(open){setDrawer(!!open)},
+  setShade(open){setShade(!!open)},
+  openApp(id){
+    if(typeof id!=='string'||!registry.has(id))return false;
+    if(current){if(current.id===id)return true;pendingApp=id;closeApp()}
+    else{setDrawer(false);openApp(id)}
+    return true;
+  },
+  getState:shellState,
+  on:onShellEvent,
+};
+const shellExtensionNodes=[];
+let shellExtensionsQueue=Promise.resolve();
+function loadShellExtensions(){
+  shellExtensionsQueue=shellExtensionsQueue.then(loadShellExtensionsNow,loadShellExtensionsNow);
+  return shellExtensionsQueue;
+}
+async function loadShellExtensionsNow(){
+  try{window.dispatchEvent(new CustomEvent('redfin:shell-extensions-unload'))}catch{}
+  for(const node of shellExtensionNodes.splice(0)){try{node.remove()}catch{}}
+  let extensions=[];
+  try{
+    const api=window.redfin?.modules;
+    if(!api?.shellExtensions)return;
+    const list=await api.shellExtensions();
+    if(Array.isArray(list))extensions=list;
+  }catch(e){console.warn('[redfin] failed to list shell extensions',e);return}
+  for(const ext of extensions){
+    if(!ext||typeof ext!=='object')continue;
+    const moduleId=typeof ext.module==='string'?ext.module:'extension';
+    if(typeof ext.style==='string'&&ext.style){
+      const link=document.createElement('link');
+      link.rel='stylesheet';link.href=ext.style;link.dataset.redfinShellModule=moduleId;
+      link.onerror=()=>console.warn('[redfin] shell style failed to load',ext.style);
+      document.head.append(link);shellExtensionNodes.push(link);
+    }
+    if(typeof ext.script==='string'&&ext.script){
+      await new Promise(resolve=>{
+        const script=document.createElement('script');
+        let done=false;
+        const finish=(failed)=>{
+          if(done)return;done=true;clearTimeout(timer);
+          if(failed)console.warn('[redfin] shell script failed to load',ext.script);
+          resolve();
+        };
+        const timer=setTimeout(()=>finish(false),6000);
+        script.src=ext.script;script.async=true;script.dataset.redfinShellModule=moduleId;
+        script.onload=()=>finish(false);
+        script.onerror=()=>finish(true);
+        document.head.append(script);shellExtensionNodes.push(script);
+      });
+    }
+  }
+}
+redfin.apps?.on?.('installed',scheduleAppRefresh);
+redfin.apps?.on?.('uninstalled',scheduleAppRefresh);
+redfin.modules?.on?.('store_changed',()=>loadShellExtensions());
+redfin.modules?.on?.('state_changed',()=>loadShellExtensions());
 device.style.visibility='visible';
+loadShellExtensions();
 }
 boot().catch(error=>{
   console.error(error);

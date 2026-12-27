@@ -42,6 +42,7 @@ pub struct RedfinBuildConfig {
     pub init_bin: Option<PathBuf>,
     pub sidl_dir: PathBuf,
     pub apps_dir: PathBuf,
+    pub modules_dir: PathBuf,
     pub webkit: bool,
     pub sparse: bool,
     pub minimal: bool,
@@ -61,6 +62,7 @@ impl RedfinBuildConfig {
             init_bin: None,
             sidl_dir: PathBuf::from("sidl"),
             apps_dir: PathBuf::from("apps"),
+            modules_dir: PathBuf::from("modules"),
             webkit: false,
             sparse: false,
             minimal: false,
@@ -240,8 +242,14 @@ pub fn build_redfin_images(cfg: &RedfinBuildConfig) -> Result<BuildManifest, FwE
         }
     }
 
-    // Generate /usr/lib/redfin/modules/<mod>/module.toml manifests.
+    // Generate /usr/lib/redfin/modules/<mod>/module.toml manifests, then copy
+    // repo-provided modules (such as the built-in UI kit assets).
     write_module_manifests(&rootfs_stage, &board, cfg)?;
+    if cfg.modules_dir.is_dir() {
+        let dst_modules = rootfs_stage.join("usr/lib/redfin/modules");
+        fs::create_dir_all(&dst_modules)?;
+        copy_tree_preserve(&cfg.modules_dir, &dst_modules)?;
+    }
 
     // Copy .sidl files and generate JS SDK.
     if cfg.sidl_dir.is_dir() {
@@ -411,6 +419,8 @@ fn write_module_manifests(
                 enabled: true,
                 priority: -100,
                 env: BTreeMap::new(),
+                shell: Default::default(),
+                assets: None,
             },
         ),
         (
@@ -429,6 +439,8 @@ fn write_module_manifests(
                 enabled: true,
                 priority: -50,
                 env: BTreeMap::new(),
+                shell: Default::default(),
+                assets: None,
             },
         ),
         (
@@ -447,6 +459,8 @@ fn write_module_manifests(
                 enabled: board.usb.enabled,
                 priority: -40,
                 env: BTreeMap::new(),
+                shell: Default::default(),
+                assets: None,
             },
         ),
         (
@@ -465,6 +479,8 @@ fn write_module_manifests(
                 enabled: board.wifi.enabled,
                 priority: -30,
                 env: BTreeMap::new(),
+                shell: Default::default(),
+                assets: None,
             },
         ),
         (
@@ -483,6 +499,8 @@ fn write_module_manifests(
                 enabled: board.audio.enabled,
                 priority: -20,
                 env: BTreeMap::new(),
+                shell: Default::default(),
+                assets: None,
             },
         ),
         (
@@ -501,6 +519,8 @@ fn write_module_manifests(
                 enabled: board.modem.enabled,
                 priority: -10,
                 env: BTreeMap::new(),
+                shell: Default::default(),
+                assets: None,
             },
         ),
         (
@@ -528,6 +548,8 @@ fn write_module_manifests(
                 enabled: true,
                 priority: 0,
                 env: BTreeMap::new(),
+                shell: Default::default(),
+                assets: None,
             },
         ),
         (
@@ -546,6 +568,8 @@ fn write_module_manifests(
                 enabled: cfg.webkit || !cfg.minimal,
                 priority: 10,
                 env: BTreeMap::new(),
+                shell: Default::default(),
+                assets: None,
             },
         ),
     ];
