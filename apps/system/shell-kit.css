@@ -38,7 +38,7 @@
 .fast .win {contain:layout paint;width:100%!important;height:100%!important;transform-origin:0 0;will-change:transform}
 .fast .win .app {transform:none!important}
 .fast #wall,.fast #home {transform:none!important}
-.fast #device.night:after {content:'';position:absolute;inset:0;background:#ff8c0022;pointer-events:none;z-index:41}
+#device.night:after {content:'';position:absolute;inset:0;background:#ff8c0022;pointer-events:none;z-index:41}
 @media(prefers-reduced-motion:reduce){.rise,.hint{animation:none}}
 .ic img,.art img {display:block;width:100%;height:100%;object-fit:contain}
 .app-frame {display:block;flex:1;min-height:0;width:100%;border:0;margin-bottom:44px}

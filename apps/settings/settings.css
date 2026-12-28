@@ -13,7 +13,7 @@ button{cursor:pointer}
 .page{position:absolute;inset:0;background:var(--bg);padding-top:44px;display:flex;flex-direction:column;transition:transform calc(.55s*var(--slow)) var(--page),filter calc(.4s*var(--slow))}
 .page:after{content:"";position:absolute;left:100%;top:0;bottom:0;width:80px;background:var(--bg)}
 .page.off{transform:translateX(100%)}
-.page.under{transform:translateX(-25%);filter:brightness(.55)}
+.page.under{transform:translateX(-25%)}
 .page.drag{transition:none}
 .top{display:flex;align-items:center;gap:12px;height:52px;padding:0 14px;flex-shrink:0}
 .back{width:40px;height:40px;background:var(--surface);font-size:24px;line-height:1;padding-bottom:4px;flex-shrink:0}
@@ -37,7 +37,6 @@ button.item:active,div.item.tap:active{background:var(--fill)}
 .chev{color:var(--sub);font-size:20px}
 .ico{width:40px;height:40px;flex-shrink:0;display:block}
 .ico svg{display:block;width:100%;height:100%}
-.ico .f{filter:drop-shadow(0 1.5px 1.5px #0005)}
 
 /* controls */
 .switch{display:block;position:relative;width:68px;height:30px;border-radius:999px;background:var(--fill2);flex-shrink:0;touch-action:none;transition:background .25s}
@@ -93,4 +92,4 @@ input::placeholder{color:var(--sub)}
 .fast .page.under{filter:none;transform:none}.fast .page{transition:transform .23s ease-out}
 .value{overflow-wrap:anywhere;max-width:55%} .note{overflow-wrap:anywhere}
 
-.about-logo{width:68px;height:68px;display:block;margin-bottom:6px;filter:drop-shadow(0 8px 16px #0006)}
+.about-logo{width:68px;height:68px;display:block;margin-bottom:6px}

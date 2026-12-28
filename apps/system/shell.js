@@ -395,7 +395,6 @@ let current=null,pendingApp=null;const wins=new Map();
 const depth=new Spring([0],240,28,([p])=>{
   if(cfg.fast)return;
   home.style.transform=p?`scale(${1-.09*p})`:'';
-  home.style.filter=p>.01?`brightness(${1-.45*clamp(p)})`:'';
   $('#wall').style.transform=`scale(${1+.12*p})`;
 },.001);
 
@@ -660,7 +659,7 @@ function apply(){
   root.classList.toggle('light',cfg.light);root.classList.toggle('fast',cfg.fast);
   root.style.setProperty('--accent',cfg.accent);device.classList.toggle('night',cfg.night);
   renderTiles();
-  if(cfg.fast){live.delete(depth);home.style.filter=home.style.transform=$('#wall').style.transform=''}
+  if(cfg.fast){live.delete(depth);home.style.transform=$('#wall').style.transform=''}
   device.style.setProperty('--wallpaper',WALLS[cfg.wall]);
   $('#wall').style.background='var(--wallpaper)';
   device.dataset.shape=cfg.shape;
@@ -668,7 +667,7 @@ function apply(){
   if(path.getAttribute('d')!==SHAPES[cfg.shape])path.setAttribute('d',SHAPES[cfg.shape]);
   dock.classList.toggle('flat',cfg.dock==='flat');
   $('#stWifi').style.opacity=cfg.wifi?1:.25;$('#stFlags').textContent=(cfg.dnd?'☾ ':'')+(cfg.torch?'🔦':'');
-  device.style.filter=cfg.night&&!cfg.fast?'sepia(.35) saturate(1.15)':'';
+  device.style.filter='';
   const {lock:privateLock,...preferences}=cfg;save('redfin.cfg',{...load('redfin.cfg',{}),...preferences});lastMinute=-1;tickIcons();
 }
 let lastMinute=-1;
