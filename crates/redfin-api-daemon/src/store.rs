@@ -781,6 +781,16 @@ fn is_script_path(path: &Path) -> bool {
 impl DaemonState {
     fn store_entry_json(&self, catalog: &Catalog, entry: &StoreEntry, state: &StoreState) -> Value {
         let installed = state.modules.get(&entry.id);
+        let on_disk = self.modules.data_modules_dir().join(&entry.id).is_dir();
+        let manifest_version = self
+            .modules
+            .get(&entry.id)
+            .filter(|rec| rec.root_dir.starts_with(self.modules.data_modules_dir()))
+            .map(|rec| rec.manifest.version.clone());
+        let installed_version = installed
+            .map(|i| i.version.clone())
+            .or(manifest_version);
+        let installed_effective = installed.is_some() || on_disk;
         let icon = entry.icon.as_deref().map(|icon| {
             if icon.contains("://") {
                 icon.to_string()
@@ -801,9 +811,10 @@ impl DaemonState {
             "icon": icon,
             "apps": entry.apps,
             "service": entry.service,
-            "installed": installed.is_some(),
-            "installed_version": installed.map(|i| i.version.clone()),
-            "update_available": installed.is_some_and(|i| i.version != entry.version),
+            "installed": installed_effective,
+            "installed_version": installed_version,
+            "update_available": installed_effective
+                && installed_version.as_deref() != Some(entry.version.as_str()),
         })
     }
 
@@ -1113,24 +1124,52 @@ impl DaemonState {
         Ok(self.store_entry_json(&catalog, &entry, &new_state))
     }
 
-    /// Remove a module that was installed through the store, along with its apps.
+    /// Remove a module installed through the store, along with its apps.
+    /// Also cleans up modules present on disk without a store record (for
+    /// example after a data-partition state reset or manual restore).
     pub fn store_remove(&self, id: &str) -> Result<bool, String> {
         let _lock = store_lock();
         validate_id("module", id)?;
         let mut state = load_store_state(&self.data_dir)?;
-        let removed = state
-            .modules
-            .remove(id)
-            .ok_or_else(|| format!("module '{id}' was not installed by the module store"))?;
+        let data_modules_dir = self.modules.data_modules_dir().to_path_buf();
+        let module_dir = data_modules_dir.join(id);
+        let removed = state.modules.remove(id);
+        let on_disk = module_dir.is_dir();
+        if removed.is_none() && !on_disk {
+            return Err(format!("module '{id}' is not installed"));
+        }
+        let mut app_ids: BTreeSet<String> = removed
+            .as_ref()
+            .map(|r| r.apps.iter().cloned().collect())
+            .unwrap_or_default();
+        let bundled = module_dir.join("apps");
+        if let Ok(entries) = fs::read_dir(&bundled) {
+            for entry in entries.flatten() {
+                if entry.path().is_dir()
+                    && let Some(name) = entry.file_name().to_str()
+                    && validate_id("app", name).is_ok()
+                {
+                    app_ids.insert(name.to_string());
+                }
+            }
+        }
+        let version = removed
+            .as_ref()
+            .map(|r| r.version.clone())
+            .or_else(|| {
+                self.modules
+                    .get(id)
+                    .map(|rec| rec.manifest.version.clone())
+            })
+            .unwrap_or_default();
 
         let tmp_root = self.data_dir.join(".module-store");
         fs::create_dir_all(&tmp_root)
             .map_err(|e| format!("create store staging dir: {e}"))?;
         let mut txn = DirTxn::new(&tmp_root, "remove-")?;
-        let data_modules_dir = self.modules.data_modules_dir().to_path_buf();
-        txn.backup_existing(&data_modules_dir.join(id))?;
+        txn.backup_existing(&module_dir)?;
         let data_apps_dir = self.apps.data_apps_dir().to_path_buf();
-        for app_id in &removed.apps {
+        for app_id in &app_ids {
             if validate_id("app", app_id).is_ok() {
                 txn.backup_existing(&data_apps_dir.join(app_id))?;
             }
@@ -1141,7 +1180,7 @@ impl DaemonState {
         self.modules.refresh();
         self.apps.refresh();
 
-        for app_id in &removed.apps {
+        for app_id in &app_ids {
             self.events.broadcast(&BusEvent::new(
                 Some("apps"),
                 "uninstalled",
@@ -1151,7 +1190,7 @@ impl DaemonState {
         self.events.broadcast(&BusEvent::new(
             Some("modules"),
             "store_changed",
-            json!({ "id": id, "installed": false, "version": removed.version }),
+            json!({ "id": id, "installed": false, "version": version }),
         ));
         Ok(true)
     }
