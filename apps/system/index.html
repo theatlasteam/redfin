@@ -47,7 +47,7 @@ button{cursor:pointer}
 .field{width:100%;height:44px;padding:0 16px;border-radius:14px;background:#ffffff14;border:1px solid var(--line);user-select:text;-webkit-user-select:text}
 #drawerGrid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:max-content;gap:20px 6px;padding:8px 18px 40px}
 /* app window */
-.win{position:absolute;left:0;top:0;z-index:5;overflow:hidden;will-change:transform,width,height;isolation:isolate}
+.win{position:absolute;left:0;top:0;z-index:5;width:100%;height:100%;overflow:hidden;transform-origin:0 0;will-change:transform;isolation:isolate;contain:layout paint}
 .win.closing{pointer-events:none}
 .app{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--bg);display:flex;flex-direction:column;padding-top:46px}
 .art{position:absolute;left:0;top:50%;width:100%;aspect-ratio:1;transform:translateY(-50%);pointer-events:none}
@@ -85,8 +85,7 @@ input[type=range]{width:100%;accent-color:var(--a2);height:30px}
 /* lock */
 #lock{z-index:20;background:rgba(8,9,13,.72);display:flex;flex-direction:column;align-items:center;padding:100px 28px 30px;touch-action:none}
 #lockTime{font-size:88px;font-weight:300;letter-spacing:-.05em;line-height:1.1}
-.hint{margin-top:auto;animation:bob 1.8s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-8px)}}
+.hint{margin-top:auto}
 #auth{width:100%;margin-top:auto;display:none;flex-direction:column;gap:14px;align-items:center}
 #auth.show{display:flex;animation:rise .55s var(--ov)}
 #auth .keys{grid-template-columns:repeat(3,72px);margin:0;justify-content:center}

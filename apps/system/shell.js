@@ -392,11 +392,6 @@ addEventListener('wheel',e=>{if(!wins.size&&!drawerOpen&&Math.abs(e.deltaX)>30)g
 
 /* ---------- app windows: expand from icon ---------- */
 let current=null,pendingApp=null;const wins=new Map();
-const depth=new Spring([0],240,28,([p])=>{
-  if(cfg.fast)return;
-  home.style.transform=p?`scale(${1-.09*p})`:'';
-  $('#wall').style.transform=`scale(${1+.12*p})`;
-},.001);
 
 function iconRect(id,where){
   const n=$(`#${where} [data-app="${id}"] .ic`);
@@ -410,21 +405,14 @@ function paint(w,[x,y,wd,ht]){
   const W=device.clientWidth,H=device.clientHeight;
   wd=Math.max(1,wd);ht=Math.max(1,ht);
   const p=clamp((wd-w.from[2])/(W-w.from[2]));
-  const r0=cfg.shape==='circle'?.5:.22;
-  if(cfg.fast){
-    // Keep layout stable throughout the spring, including the live gesture.
-    w.el.style.transform=`translate(${x}px,${y}px) scale(${wd/W},${ht/H})`;
-    w.app.style.opacity=clamp((p-.04)/.35);
-    w.art.style.opacity=w.loaded?1-clamp((p-.12)/.45):1;
-    const iconScale=w.loaded?1:Math.min(1,86/wd);
-    w.art.style.transform=`translateY(-50%) scale(${iconScale},${iconScale*wd*H/(W*ht)})`;
-    return;
-  }
-  Object.assign(w.el.style,{transform:`translate(${x}px,${y}px)`,width:wd+'px',height:ht+'px',
-    borderRadius:lerp(r0*wd,0,p)+'px'});
-  w.app.style.transform=`scale(${wd/W})`;
+  // Always animate the window with a single GPU transform. Animating layout
+  // width/height/borderRadius (or scaling the iframe contents) re-rasters the
+  // app every spring tick and makes the whole system crawl on weak GPUs.
+  w.el.style.transform=`translate(${x}px,${y}px) scale(${wd/W},${ht/H})`;
   w.app.style.opacity=clamp((p-.04)/.35);
-  w.art.style.opacity=1-clamp((p-.12)/.45);
+  w.art.style.opacity=w.loaded?1-clamp((p-.12)/.45):1;
+  const iconScale=w.loaded?1:Math.min(1,86/wd);
+  w.art.style.transform=`translateY(-50%) scale(${iconScale},${iconScale*wd*H/(W*ht)})`;
 }
 function openApp(id,where='pages'){
   if(wins.size||!registry.has(id))return;
@@ -456,7 +444,7 @@ function openApp(id,where='pages'){
   }
   current=w;w.el.classList.remove('closing');w.el.style.zIndex=6;
   if(w.icon)w.icon.style.visibility='hidden';
-  w.s.to([0,0,W,H],null,w.mount);if(!cfg.fast)depth.to([1]);
+  w.s.to([0,0,W,H],null,w.mount);
   // Let the spring cover most of the distance before parsing the app document.
   w.mountTimer=setTimeout(w.mount,Math.min(280,220/cfg.speed));
   emitShell('app-open',{id:w.id});emitShell('state');
@@ -476,7 +464,6 @@ function closeApp(vel){
     home.inert=drawer.inert=false;device.classList.remove('app-active');
     if(pendingApp){const id=pendingApp;pendingApp=null;openApp(id)}
   });
-  if(!cfg.fast)depth.to([0]);
 }
 addEventListener('redfin-home-swipe',()=>{if(current&&!shadeOpen)closeApp()});
 function gesture(w,bar){
@@ -486,12 +473,11 @@ function gesture(w,bar){
       if(current!==w)return;
       const W=device.clientWidth,H=device.clientHeight,s=1-clamp(-dy/H*.9,0,.65);
       w.s.set([(W-W*s)/2+dx*.7,(H-H*s)/2+Math.min(0,dy)*.4,W*s,H*s]);
-      depth.set([lerp(.35,1,s)]);
     },
     end(dx,dy,vx,vy,on,event){
       if(current!==w)return;
       if(event.type!=='pointercancel'&&(!on||(dy<-54||vy<-350)&&-dy>Math.abs(dx)*.5))closeApp(on?[vx,vy*.5,0,0]:null);
-      else{w.s.to([0,0,device.clientWidth,device.clientHeight]);if(!cfg.fast)depth.to([1])}
+      else w.s.to([0,0,device.clientWidth,device.clientHeight]);
     }
   });
 }
@@ -659,7 +645,7 @@ function apply(){
   root.classList.toggle('light',cfg.light);root.classList.toggle('fast',cfg.fast);
   root.style.setProperty('--accent',cfg.accent);device.classList.toggle('night',cfg.night);
   renderTiles();
-  if(cfg.fast){live.delete(depth);home.style.transform=$('#wall').style.transform=''}
+  home.style.transform=$('#wall').style.transform=''
   device.style.setProperty('--wallpaper',WALLS[cfg.wall]);
   $('#wall').style.background='var(--wallpaper)';
   device.dataset.shape=cfg.shape;
