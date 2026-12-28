@@ -98,19 +98,24 @@ static void finish_gpu(void){
  if(!finish) finish=(void(*)(void))resolve("glFinish");
  if(finish) finish();
 }
-static int finish_enabled(void){
- static int enabled=-1;
- if(enabled<0) enabled=getenv("REDFIN_EGL_FINISH")!=NULL;
- return enabled;
+
+/* WebKit renders into the shared dmabuf offscreen and calls glFlush at the
+   end of each frame. Finish the GPU work there before the UI process reads
+   the buffer, otherwise cached reads capture half-drawn frames. Set
+   REDFIN_EGL_NO_FINISH=1 only for driver debugging. */
+static int keep_running(void){
+ static int skip=-1;
+ if(skip<0) skip=getenv("REDFIN_EGL_NO_FINISH")!=NULL;
+ return !skip;
 }
-/* Optional synchronous GPU completion for the dmabuf path. Disabled by
-   default because WebKit issues glFlush frequently and glFinish on every
-   flush stalls CPU/GPU pipelining; enable with REDFIN_EGL_FINISH=1 if a
-   driver shows readback races. */
 int eglSwapBuffers(void *dpy,void *surface){
  static int (*swap)(void*,void*);
  if(!swap) swap=(int(*)(void*,void*))resolve("eglSwapBuffers");
- int r=swap(dpy,surface);if(finish_enabled())finish_gpu();return r;
+ int r=swap(dpy,surface);
+ // Complete GPU work before the dmabuf is committed to the UI process and
+ // read by the CPU. Only finish at frame boundaries, never on every gl call.
+ if(keep_running()) finish_gpu();
+ return r;
 }
 int eglSwapBuffersWithDamageKHR(void *dpy,void *surface,int *rects,int n_rects){
  (void)rects;(void)n_rects;
@@ -122,7 +127,7 @@ int eglSwapBuffersWithDamageEXT(void *dpy,void *surface,int *rects,int n_rects){
 void glFlush(void){
  static void (*flush)(void);
  if(!flush) flush=(void(*)(void))resolve("glFlush");
- flush();if(finish_enabled())finish_gpu();
+ flush();if(keep_running())finish_gpu();
 }
 #define EXPORT(name) __asm__(".text\n.align 2\n.global " #name "\n.type " #name ",%function\n" #name ":\n" \
 "adrp x16, addr_" #name "\nldr x16,[x16,:lo12:addr_" #name "]\ncbnz x16,1f\n" \

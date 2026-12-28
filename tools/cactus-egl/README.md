@@ -41,12 +41,14 @@ Android EGL/GPU Skia path: `run.sh` then puts `/w` (the EGL bridge and
 ION dmabuf pool. Do not enable it by default.
 
 The pool hands WebKit `DRM_FORMAT_ABGR8888` buffers with 32-pixel-aligned
-strides (720 × 1440, pitch 2944) and brackets CPU reads with DMA-BUF read
-sync. Because recycled pool entries do not have stable EGL back-buffer age,
-`bridge.c` hides `EGL_EXT_buffer_age`, `EGL_KHR_partial_update` and both
-KHR/EXT swap-with-damage extension strings so WebKit always repaints complete
-frames. Without that filtering WebKit submits partial damage tiles and stale
-or black regions appear on pages such as Settings → Modules.
+strides (720 × 1440, pitch 2944) from cached ION memory, so CPU readback is
+fast (~3 ms per frame). Because WebKit renders offscreen and only calls
+`glFlush`, `bridge.c` issues `glFinish` before the dmabuf is committed to the
+UI process; otherwise CPU reads race queued GPU work and capture torn or
+half-drawn frames. `bridge.c` also hides `EGL_EXT_buffer_age`,
+`EGL_KHR_partial_update` and both KHR/EXT swap-with-damage extension strings
+so WebKit always repaints complete frames instead of relying on stale
+recycled buffer contents.
 
 ## Linux EGL and DMA-BUF experiment
 
