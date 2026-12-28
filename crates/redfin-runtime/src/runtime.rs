@@ -161,8 +161,8 @@ pub fn probe_sandbox_support() -> Result<(), &'static str> {
 /// Must be called strictly single-threaded before loading WebKit or spawning threads.
 pub unsafe fn configure_environment(board: &BoardConfig) {
     let gpu_paint = wpe_gpu_enabled();
-    let paint_threads = if gpu_paint { "1" } else if board.codename=="cactus" { "3" } else if board.low_memory { "1" } else { "2" };
-    let inspector_host = if board.codename=="cactus" && Path::new("/sys/class/net/rndis0").exists() {"172.16.42.1"} else {"127.0.0.1"};
+    let paint_threads = if gpu_paint { "1" } else if board.low_memory { "1" } else { "3" };
+    let inspector_host = if Path::new("/sys/class/net/rndis0").exists() {"172.16.42.1"} else {"127.0.0.1"};
     let offscreen=std::env::var_os("REDFIN_OFFSCREEN").is_some();
     let inspector_addr = format!("{inspector_host}:{}", if offscreen { 9223 } else { redfin_sdk::DEFAULT_INSPECTOR_PORT });
 
@@ -1039,7 +1039,7 @@ pub fn run_wpe(
     });
 
     let (logical_w, logical_h, mut scale) = compute_logical_viewport(width, height, board.display.density);
-    if board.codename=="cactus" && scale==2.0 && std::env::var_os("REDFIN_LOW_RES").is_some() {
+    if board.display.density >= 400 && scale==2.0 && std::env::var_os("REDFIN_LOW_RES").is_some() {
         scale=1.0;
     }
     log_both(&format!(

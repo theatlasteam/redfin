@@ -1,6 +1,6 @@
 # Project Redfin
 
-**A modular mobile OS built with Rust and WPE WebKit.** Inspired by Firefox OS, Redfin brings independently packaged web apps and Rust hardware services to older phones. The Xiaomi Redmi 6A (`cactus`) is the main development device.
+**A modular mobile OS built with Rust and WPE WebKit.** Inspired by Firefox OS, Redfin brings independently packaged web apps and Rust hardware services to older phones. The Xiaomi Redmi 6A (`cactus`) is the main development device; the Xiaomi Redmi Note 7 (`lavender`, Snapdragon 660) is a secondary device target.
 
 ## What's running
 
@@ -29,7 +29,7 @@ With Rust and Cargo installed, run the host tests:
 cargo test -p redfin-sdk -p redfin-sidl -p redfin-api-daemon -p redfin-compositor -p redfin-runtime
 ```
 
-For Cactus builds, install the AArch64 GNU cross compiler and add the Rust target with `rustup target add aarch64-unknown-linux-gnu`. Build the device runtime with `cargo build --release --target aarch64-unknown-linux-gnu -p redfin-runtime`. Run `cargo run -p redfin-cli -- --help` for image and root filesystem tooling. A bootable Cactus image also needs a compatible kernel and an ARM64 root filesystem with WPE WebKit. The QEMU target provides a separate test environment; the Lumia 630 target is a board-support skeleton.
+For Cactus and lavender builds, install the AArch64 GNU cross compiler and add the Rust target with `rustup target add aarch64-unknown-linux-gnu`. Build the device runtime with `cargo build --release --target aarch64-unknown-linux-gnu -p redfin-runtime`. Run `cargo run -p redfin-cli -- --help` for image and root filesystem tooling. A bootable Cactus image also needs a compatible kernel and an ARM64 root filesystem with WPE WebKit. The QEMU target provides a separate test environment; the Lumia 630 target is a board-support skeleton.
 
 ## Module store and shell extensions
 

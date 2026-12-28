@@ -294,18 +294,164 @@ fn ensure_virtual_mount(source: &str, target: &str, fstype: &str, flags: libc::c
     }
 }
 
+/// Encode `major:minor` the way glibc/musl `makedev()` does.
+fn encode_dev(major: u64, minor: u64) -> libc::dev_t {
+    (((major & 0x0000_0fff) << 8)
+        | ((major & 0xffff_f000) << 32)
+        | (minor & 0x0000_00ff)
+        | ((minor & 0xffff_ff00) << 12)) as libc::dev_t
+}
+
+fn read_dev_numbers(path: &Path) -> Option<(u64, u64)> {
+    let raw = fs::read_to_string(path).ok()?;
+    let mut parts = raw.trim().split(':');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    Some((major, minor))
+}
+
+fn read_uevent_value(path: &Path, key: &str) -> Option<String> {
+    let raw = fs::read_to_string(path).ok()?;
+    for line in raw.lines() {
+        if let Some(val) = line.strip_prefix(&format!("{key}=")) {
+            let val = val.trim();
+            if !val.is_empty() {
+                return Some(val.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Create a single device node; existing paths are left untouched.
+fn mknod_dev(path: &Path, major: u64, minor: u64, block: bool) -> bool {
+    if path.exists() {
+        return false;
+    }
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let Ok(c_path) = CString::new(path.to_string_lossy().as_bytes()) else {
+        return false;
+    };
+    let mode = if block {
+        libc::S_IFBLK | 0o660
+    } else {
+        libc::S_IFCHR | 0o600
+    };
+    let rc = unsafe { libc::mknod(c_path.as_ptr(), mode as libc::mode_t, encode_dev(major, minor)) };
+    rc == 0
+}
+
+/// Fallback `/dev` population for kernels built without `CONFIG_DEVTMPFS`.
+///
+/// Such kernels still enumerate devices in sysfs, but nothing ever creates the
+/// nodes, so root discovery and module startup fail. This walks `/sys/block`
+/// (whole devices plus partitions, including `by-name` symlinks from the GPT
+/// `PARTNAME`) and the character classes Redfin needs, and is idempotent: it
+/// never touches a node that already exists.
+pub fn populate_dev_nodes() {
+    if !Path::new("/sys/block").is_dir() {
+        return;
+    }
+    let mut created = 0usize;
+
+    for (name, major, minor) in [
+        ("null", 1u64, 3u64),
+        ("zero", 1, 5),
+        ("full", 1, 7),
+        ("random", 1, 8),
+        ("urandom", 1, 9),
+        ("kmsg", 1, 11),
+        ("tty", 5, 0),
+        ("console", 5, 1),
+    ] {
+        created += usize::from(mknod_dev(&Path::new("/dev").join(name), major, minor, false));
+    }
+
+    if let Ok(devices) = fs::read_dir("/sys/block") {
+        for device in devices.flatten() {
+            let dev_name = device.file_name().to_string_lossy().to_string();
+            let base = device.path();
+            if let Some((major, minor)) = read_dev_numbers(&base.join("dev")) {
+                created += usize::from(mknod_dev(
+                    &Path::new("/dev").join(&dev_name),
+                    major,
+                    minor,
+                    true,
+                ));
+            }
+            let Ok(parts) = fs::read_dir(&base) else {
+                continue;
+            };
+            for part in parts.flatten() {
+                let part_name = part.file_name().to_string_lossy().to_string();
+                if part_name == dev_name {
+                    continue;
+                }
+                let part_path = part.path();
+                if !part_path.join("dev").is_file() {
+                    continue;
+                }
+                let Some((major, minor)) = read_dev_numbers(&part_path.join("dev")) else {
+                    continue;
+                };
+                let node = Path::new("/dev").join(&part_name);
+                created += usize::from(mknod_dev(&node, major, minor, true));
+                if let Some(label) = read_uevent_value(&part_path.join("uevent"), "PARTNAME") {
+                    if !label.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-.:".contains(&c))
+                        || label == "." || label == ".." {
+                        continue;
+                    }
+                    let link = Path::new("/dev/block/bootdevice/by-name").join(label);
+                    if let Some(parent) = link.parent() {
+                        let _ = fs::create_dir_all(parent);
+                    }
+                    let _ = std::os::unix::fs::symlink(&node, &link);
+                }
+            }
+        }
+    }
+
+    // Downstream Qualcomm kernels allocate these device numbers dynamically.
+    for (class, name) in [("kgsl", "kgsl-3d0"), ("misc", "ion")] {
+        let sys = PathBuf::from(format!("/sys/class/{class}/{name}/dev"));
+        if let Some((major, minor)) = read_dev_numbers(&sys) {
+            created += usize::from(mknod_dev(&Path::new("/dev").join(name), major, minor, false));
+        }
+    }
+
+    for (class, dev_dir) in [("graphics", "/dev/graphics"), ("input", "/dev/input")] {
+        let Ok(entries) = fs::read_dir(format!("/sys/class/{class}")) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let Some((major, minor)) = read_dev_numbers(&entry.path().join("dev")) else {
+                continue;
+            };
+            created += usize::from(mknod_dev(&Path::new(dev_dir).join(&name), major, minor, false));
+            if class == "graphics" {
+                created += usize::from(mknod_dev(&Path::new("/dev").join(&name), major, minor, false));
+            }
+        }
+    }
+
+    if created > 0 {
+        log_msg(&format!("populated {created} device node(s) from sysfs (no devtmpfs)"));
+    }
+}
+
 fn move_or_remount(target_newroot: &str, src_mount: &str, fstype: &str, source: &str) {
     let _ = fs::create_dir_all(target_newroot);
+    let (Ok(c_src), Ok(c_tgt), Ok(c_fs)) = (
+        CString::new(src_mount),
+        CString::new(target_newroot),
+        CString::new(""),
+    ) else {
+        return;
+    };
     let rc = unsafe {
-        let Ok(c_src) = CString::new(src_mount) else {
-            return;
-        };
-        let Ok(c_tgt) = CString::new(target_newroot) else {
-            return;
-        };
-        let Ok(c_fs) = CString::new("") else {
-            return;
-        };
         libc::mount(
             c_src.as_ptr(),
             c_tgt.as_ptr(),
@@ -314,13 +460,34 @@ fn move_or_remount(target_newroot: &str, src_mount: &str, fstype: &str, source: 
             std::ptr::null(),
         )
     };
-    if rc != 0 {
-        let err = io::Error::last_os_error();
-        log_msg(&format!(
-            "MS_MOVE {src_mount} -> {target_newroot} failed ({err}); falling back to remount"
-        ));
-        let _ = sys_mount(source, target_newroot, fstype, 0, None);
+    if rc == 0 {
+        return;
     }
+    let err = io::Error::last_os_error();
+    log_msg(&format!(
+        "MS_MOVE {src_mount} -> {target_newroot} failed ({err}); trying bind mount"
+    ));
+
+    // Kernels without devtmpfs leave /dev as a plain directory in the initramfs, so it
+    // is not a mountpoint and MS_MOVE is rejected. A bind mount still carries the nodes
+    // (and /dev/kmsg, which the main stage needs for logging) into the new root.
+    let bind_rc = unsafe {
+        libc::mount(
+            c_src.as_ptr(),
+            c_tgt.as_ptr(),
+            std::ptr::null(),
+            libc::MS_BIND as libc::c_ulong,
+            std::ptr::null(),
+        )
+    };
+    if bind_rc == 0 {
+        return;
+    }
+    let bind_err = io::Error::last_os_error();
+    log_msg(&format!(
+        "bind {src_mount} -> {target_newroot} failed ({bind_err}); falling back to remount"
+    ));
+    let _ = sys_mount(source, target_newroot, fstype, 0, None);
 }
 
 fn load_board_config(explicit_path: Option<&Path>) -> Option<BoardConfig> {
@@ -392,6 +559,7 @@ pub fn stage_early(board_override: Option<&Path>) -> ! {
     ensure_virtual_mount("proc", "/proc", "proc", 0, None);
     ensure_virtual_mount("sysfs", "/sys", "sysfs", 0, None);
     ensure_virtual_mount("devtmpfs", "/dev", "devtmpfs", 0, None);
+    populate_dev_nodes();
     ensure_virtual_mount("tmpfs", "/run", "tmpfs", (libc::MS_NOSUID | libc::MS_NODEV) as libc::c_ulong, Some("mode=0755"));
 
     let board = load_board_config(board_override);
@@ -753,10 +921,37 @@ fn spawn_module(manifest: &ModuleManifest, ld_library_path: &str) -> io::Result<
     } else {
         cmd.stdout(Stdio::inherit());
     }
-    // Always inherit stderr so daemon/runtime/WPE logs appear directly on the boot console.
-    cmd.stderr(Stdio::inherit());
+    // Prefer the kernel log for stderr: on kernels without an initial console (or
+    // without devtmpfs) an inherited stderr goes nowhere, which makes module startup
+    // failures invisible. Fall back to inheriting when /dev/kmsg is unavailable.
+    match OpenOptions::new().write(true).open("/dev/kmsg") {
+        Ok(kmsg) => {
+            cmd.stderr(Stdio::from(kmsg));
+        }
+        Err(_) => {
+            cmd.stderr(Stdio::inherit());
+        }
+    }
     cmd.stdin(Stdio::null());
     cmd.spawn()
+}
+
+/// Log the USB gadget prerequisites: without a UDC controller a configfs gadget can
+/// never bind, and that is otherwise only visible in the USB module's own log.
+fn log_usb_diagnostics() {
+    let udcs: Vec<String> = fs::read_dir("/sys/class/udc")
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    log_msg(&format!(
+        "usb: /sys/class/udc=[{}] configfs_usb_gadget={} dual_role={}",
+        udcs.join(", "),
+        Path::new("/sys/kernel/config/usb_gadget").exists(),
+        Path::new("/sys/class/dual_role_usb").exists()
+    ));
 }
 
 fn backoff_duration(attempts: u32) -> Duration {
@@ -781,6 +976,7 @@ pub fn stage_main(board_override: Option<&Path>) -> ! {
     ensure_virtual_mount("proc", "/proc", "proc", 0, None);
     ensure_virtual_mount("sysfs", "/sys", "sysfs", 0, None);
     ensure_virtual_mount("devtmpfs", "/dev", "devtmpfs", 0, None);
+    populate_dev_nodes();
     ensure_virtual_mount("devpts", "/dev/pts", "devpts", 0, Some("gid=5,mode=620"));
     ensure_virtual_mount("tmpfs", "/dev/shm", "tmpfs", (libc::MS_NOSUID | libc::MS_NODEV) as libc::c_ulong, None);
     ensure_virtual_mount("tmpfs", "/run", "tmpfs", (libc::MS_NOSUID | libc::MS_NODEV) as libc::c_ulong, Some("mode=0755"));
@@ -788,6 +984,7 @@ pub fn stage_main(board_override: Option<&Path>) -> ! {
     ensure_virtual_mount("tmpfs", "/tmp", "tmpfs", (libc::MS_NOSUID | libc::MS_NODEV) as libc::c_ulong, None);
     ensure_virtual_mount("configfs", "/sys/kernel/config", "configfs", 0, None);
     ensure_virtual_mount("debugfs", "/sys/kernel/debug", "debugfs", 0, None);
+    log_usb_diagnostics();
 
     let board = load_board_config(board_override);
     let ld_library_path = default_ld_library_path(board.as_ref().map(|b| b.arch.as_str()));

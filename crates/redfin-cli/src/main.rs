@@ -56,7 +56,7 @@ USAGE:
   redfin harvest --arch <arm64|armhf|amd64> [--headers-only] --out-dir DIR
                  [--cache-dir build/deb-cache] [--mirror URL] [--suite trixie]
                  [--no-strip-docs] [--no-audit]
-  redfin build --target <cactus|qemu-virt|moneypenny> --out-dir DIR
+  redfin build --target <cactus|lavender|qemu-virt|moneypenny> --out-dir DIR
                [--kernel PATH] [--rootfs-base DIR] [--bin-dir DIR] [--init-bin PATH]
                [--sidl-dir sidl] [--apps-dir apps] [--targets-dir targets]
                [--webkit] [--sparse] [--minimal]
@@ -66,7 +66,7 @@ USAGE:
               [--api-port 18080] [--inspector-port 19222]
   redfin dev [--port 8080] [--apps-dir apps] [--sidl-dir sidl]
   redfin inspect <file>
-  redfin flash --dir DIR [--wipe-data] [--yes]"
+  redfin flash --dir DIR --target <cactus|lavender> [--wipe-data] [--yes]"
     );
 }
 
@@ -280,7 +280,7 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
         i += 1;
     }
 
-    let target = target.ok_or("--target is required (cactus|qemu-virt|moneypenny)")?;
+    let target = target.ok_or("--target is required (cactus|lavender|qemu-virt|moneypenny)")?;
     let out_dir = out_dir.ok_or("--out-dir is required")?;
 
     let mut cfg = RedfinBuildConfig::new(target, out_dir.clone());
@@ -789,7 +789,7 @@ fn cmd_inspect(args: &[String]) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
-// redfin flash (strictly cactus-safe)
+// redfin flash (board-codename-verified)
 // ---------------------------------------------------------------------------
 
 fn validate_flash_partition(partition: &str) -> Result<(), String> {
@@ -805,6 +805,7 @@ fn validate_flash_partition(partition: &str) -> Result<(), String> {
 
 fn cmd_flash(args: &[String]) -> Result<(), String> {
     let mut dir: Option<PathBuf> = None;
+    let mut target: Option<String> = None;
     let mut wipe_data = false;
     let mut yes = false;
 
@@ -812,6 +813,7 @@ fn cmd_flash(args: &[String]) -> Result<(), String> {
     while i < args.len() {
         match args[i].as_str() {
             "--dir" => dir = Some(PathBuf::from(next_val(args, &mut i, "--dir")?)),
+            "--target" => target = Some(next_val(args, &mut i, "--target")?),
             "--wipe-data" => wipe_data = true,
             "--yes" | "-y" => yes = true,
             other => return Err(format!("unknown flag '{other}' for `flash`")),
@@ -850,7 +852,10 @@ fn cmd_flash(args: &[String]) -> Result<(), String> {
         return Err("no fastboot device detected".to_string());
     }
 
-    // 2. Verify product is `cactus`.
+    // 2. Verify the fastboot product matches the requested board codename.
+    let expected = target.ok_or(
+        "--target is required (cactus|lavender) so flashing is verified against the board codename",
+    )?;
     let prod_out = Command::new("fastboot")
         .args(["getvar", "product"])
         .output()
@@ -860,9 +865,9 @@ fn cmd_flash(args: &[String]) -> Result<(), String> {
         String::from_utf8_lossy(&prod_out.stdout),
         String::from_utf8_lossy(&prod_out.stderr)
     );
-    if !prod_combined.to_ascii_lowercase().contains("cactus") {
+    if !prod_combined.to_ascii_lowercase().contains(&expected.to_ascii_lowercase()) {
         return Err(format!(
-            "REFUSING to flash: connected device product is not 'cactus' (got: {})",
+            "REFUSING to flash: connected device product does not match target '{expected}' (got: {})",
             prod_combined.trim()
         ));
     }
@@ -876,7 +881,7 @@ fn cmd_flash(args: &[String]) -> Result<(), String> {
         validate_flash_partition(part)?;
     }
 
-    println!("Flashing plan (device verified: cactus):");
+    println!("Flashing plan (device verified: {expected}):");
     for (part, path) in &plan {
         println!("  {part:<10} <- {}", path.display());
     }

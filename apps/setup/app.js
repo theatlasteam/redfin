@@ -28,6 +28,7 @@
 
   var BOARD_LABELS = {
     cactus: "Xiaomi Redmi 6A · cactus",
+    lavender: "Xiaomi Redmi Note 7 · lavender",
     "qemu-virt": "QEMU Virt",
     moneypenny: "Nokia Lumia 630 · moneypenny"
   };

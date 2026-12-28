@@ -1,0 +1,129 @@
+name = "Xiaomi Redmi Note 7"
+codename = "lavender"
+arch = "arm64"
+soc = "sdm660"
+# 4 GB RAM variant (3732 MiB usable as reported by /proc/meminfo).
+ram_mb = 3840
+zram_mb = 2048
+low_memory = false
+
+[display]
+width = 1080
+height = 2340
+density = 440
+backend = "fbdev"
+fb_paths = ["/dev/fb0", "/dev/graphics/fb0"]
+
+[boot]
+format = "android-v0"
+base = 0x00000000
+page_size = 4096
+kernel_offset = 0x00008000
+ramdisk_offset = 0x01000000
+second_offset = 0x00f00000
+tags_offset = 0x00000100
+cmdline = "console=ttyMSM0,115200,n8 androidboot.console=ttyMSM0 earlycon=msm_serial_dm,0xc170000 androidboot.hardware=qcom user_debug=31 msm_rtb.filter=0x37 ehci-hcd.park=3 lpm_levels.sleep_disabled=1 sched_enable_hmp=1 sched_enable_power_aware=1 service_locator.enable=1 swiotlb=2048 firmware_class.path=/vendor/firmware_mnt/image loop.max_part=7 kpti=off printk.devkmsg=on loglevel=7 rdinit=/init redfin.target=lavender"
+
+[storage]
+root_devices = ["/dev/mmcblk0p63", "/dev/block/bootdevice/by-name/system"]
+data_devices = ["/dev/mmcblk0p66", "/dev/block/bootdevice/by-name/userdata"]
+firmware_path = "/vendor_fw/firmware"
+system_size_mb = 3472
+userdata_size_mb = 4096
+
+[[storage.ro_mounts]]
+source_devices = ["/dev/block/bootdevice/by-name/vendor"]
+target = "/vendor_fw"
+fstype = "ext4"
+options = "ro"
+required = true
+
+[[storage.ro_mounts]]
+source_devices = ["/dev/block/bootdevice/by-name/modem"]
+target = "/vendor_fw/firmware_mnt"
+fstype = "vfat"
+options = "ro"
+required = true
+
+[[storage.ro_mounts]]
+source_devices = ["/dev/block/bootdevice/by-name/bluetooth"]
+target = "/vendor_fw/bt_firmware"
+fstype = "vfat"
+options = "ro"
+required = false
+
+[[storage.ro_mounts]]
+source_devices = ["/dev/block/bootdevice/by-name/dsp"]
+target = "/vendor_fw/dsp"
+fstype = "ext4"
+options = "ro"
+required = false
+
+[[storage.ro_mounts]]
+source_devices = ["/dev/block/bootdevice/by-name/persist"]
+target = "/mnt/vendor/persist"
+fstype = "ext4"
+options = "ro"
+required = true
+
+[[storage.rw_mounts]]
+source_devices = ["/dev/block/bootdevice/by-name/cache"]
+target = "/cache"
+fstype = "ext4"
+options = "noatime,nosuid,nodev"
+required = false
+
+[usb]
+enabled = true
+vendor_id = "0x1d6b"
+product_id = "0x0104"
+manufacturer = "ProjectRedfin"
+product = "Redfin-lavender"
+gadget_ip = "172.16.42.1"
+host_ip = "172.16.42.2"
+enable_acm = true
+debug_shell = true
+debug_port = 2222
+
+[wifi]
+enabled = true
+driver = "generic"
+interface = "wlan0"
+nvram_path = "/vendor_fw/wifi/WCNSS_qcom_cfg.ini"
+firmware_dir = "/vendor_fw/firmware_mnt/image"
+wpa_ctrl_dir = "/run/wpa_supplicant"
+
+[modem]
+enabled = true
+driver = "qmi"
+nv_overlay_dir = "/data/nvram_overlay"
+nvdata_ro = "/mnt/vendor/persist"
+
+[audio]
+enabled = true
+card = 0
+playback_device = 0
+capture_device = 0
+sample_rate = 48000
+period_size = 1024
+period_count = 4
+
+[[audio.mixer_routes]]
+name = "speaker"
+controls = []
+
+[[audio.mixer_routes]]
+name = "headset"
+controls = []
+
+[[audio.mixer_routes]]
+name = "earpiece"
+controls = []
+
+[[audio.mixer_routes]]
+name = "mic_on"
+controls = []
+
+[[audio.mixer_routes]]
+name = "mic_off"
+controls = []

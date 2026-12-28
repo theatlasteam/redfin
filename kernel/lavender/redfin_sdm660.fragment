@@ -1,0 +1,88 @@
+# Project Redfin kernel config fragment for Xiaomi Redmi Note 7 (lavender / SDM660)
+# Layered on top of the lavender defconfig (4.4 LineageOS or 4.19 OrangeFox tree).
+# Targets a pure 64-bit Rust/WPE userspace without legacy 32-bit Android Binder or Logger.
+
+# Pure 64-bit userspace: no 32-bit vDSO / compat support (the 4.4 Makefile
+# hard-requires CROSS_COMPILE_ARM32 otherwise, and no arm32 cross toolchain
+# is installed). Must appear before olddefconfig re-expands defaults.
+# CONFIG_COMPAT is not set
+# CONFIG_COMPAT_VDSO is not set
+# CONFIG_CROSS_COMPILE_COMPAT_VDSO is not set
+
+# Device nodes, namespaces & sandboxing
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y
+CONFIG_NAMESPACES=y
+CONFIG_UTS_NS=y
+CONFIG_IPC_NS=y
+CONFIG_USER_NS=y
+CONFIG_PID_NS=y
+CONFIG_NET_NS=y
+CONFIG_SECCOMP=y
+CONFIG_SECCOMP_FILTER=y
+
+# Memory, tmpfs, swap & filesystems
+CONFIG_TMPFS=y
+CONFIG_TMPFS_XATTR=y
+CONFIG_TMPFS_POSIX_ACL=y
+CONFIG_SHMEM=y
+CONFIG_ZRAM=y
+CONFIG_SWAP=y
+CONFIG_OVERLAY_FS=y
+CONFIG_EXT4_FS=y
+CONFIG_EXT4_FS_SECURITY=y
+CONFIG_EXT4_FS_POSIX_ACL=y
+CONFIG_FUSE_FS=y
+CONFIG_SYSVIPC=y
+CONFIG_TUN=y
+CONFIG_BLK_DEV_LOOP=y
+
+# Control groups
+CONFIG_CGROUPS=y
+CONFIG_CGROUP_CPUACCT=y
+CONFIG_CGROUP_SCHED=y
+CONFIG_RT_GROUP_SCHED=y
+CONFIG_CPUSETS=y
+CONFIG_CGROUP_FREEZER=y
+
+# USB ConfigFS gadget (RNDIS + ACM + FunctionFS)
+CONFIG_USB_CONFIGFS=y
+CONFIG_USB_CONFIGFS_RNDIS=y
+CONFIG_USB_CONFIGFS_ACM=y
+CONFIG_CONFIGFS_FS=y
+CONFIG_USB_F_FS=y
+
+# Disable legacy Android Binder 32-bit IPC & Logger; disable paranoid network
+# CONFIG_ANDROID_BINDER_IPC_32BIT is not set
+# CONFIG_ANDROID_LOGGER is not set
+# CONFIG_ANDROID_PARANOID_NETWORK is not set
+
+# SELinux (allow permissive bringup & bootparam)
+CONFIG_SECURITY_SELINUX=y
+CONFIG_SECURITY_SELINUX_DEVELOP=y
+CONFIG_SECURITY_SELINUX_BOOTPARAM=y
+CONFIG_DEFAULT_SECURITY_SELINUX=y
+CONFIG_SECURITY_NETWORK=y
+
+# Runtime config inspection & ramoops crash logs
+CONFIG_IKCONFIG=y
+CONFIG_IKCONFIG_PROC=y
+CONFIG_PSTORE=y
+CONFIG_PSTORE_CONSOLE=y
+CONFIG_PSTORE_RAM=y
+
+# Appended-DTB image (Image.gz-dtb); build all SDM660 DTBs.
+CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE=y
+CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES="qcom/sdm660"
+
+# Framebuffer console + FB device for the compositor
+CONFIG_FB=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+
+# Load firmware directly from /vendor_fw paths without ueventd fallback
+# (prevents stalls when optional firmware files are absent).
+# CONFIG_FW_LOADER_USER_HELPER_FALLBACK is not set
+
+# Qualcomm Wi-Fi (WCN3990) as a built-in module set; firmware lives in
+# /vendor_fw/firmware_mnt/image (modem partition).
+CONFIG_CNSS_CLI=m

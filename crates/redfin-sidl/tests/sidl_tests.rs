@@ -90,7 +90,7 @@ service demo "org.redfin.demo" capability "Bad Cap!" {
 #[test]
 fn deserialize_all_repo_target_manifests() {
     let targets_dir = repo_root().join("targets");
-    for file in ["cactus.toml", "qemu-virt.toml", "moneypenny.toml"] {
+    for file in ["cactus.toml", "lavender.toml", "qemu-virt.toml", "moneypenny.toml"] {
         let path = targets_dir.join(file);
         let cfg = BoardConfig::load(&path)
             .unwrap_or_else(|e| panic!("failed to load {}: {e}", path.display()));
@@ -100,6 +100,32 @@ fn deserialize_all_repo_target_manifests() {
                 assert_eq!(cfg.boot.base, 0x4007_8000);
                 assert_eq!(cfg.boot.header_version, 2);
                 assert_eq!(cfg.storage.ro_mounts.len(), 5);
+                for m in &cfg.storage.ro_mounts {
+                    assert!(m.options.split(',').any(|o| o == "ro"));
+                }
+            }
+            "lavender.toml" => {
+                assert_eq!(cfg.codename, "lavender");
+                assert_eq!(cfg.soc, "sdm660");
+                assert_eq!(cfg.arch, "arm64");
+                assert_eq!(cfg.display.width, 1080);
+                assert_eq!(cfg.display.height, 2340);
+                assert_eq!(cfg.boot.format, "android-v0");
+                assert_eq!(cfg.boot.page_size, 4096);
+                assert_eq!(cfg.wifi.driver, "generic");
+                assert_eq!(cfg.modem.driver, "qmi");
+                // Verified on-device (OrangeFox 4.19, 64 GB eMMC):
+                // system = mmcblk0p63 (3670016 blocks), userdata = mmcblk0p66.
+                assert!(cfg
+                    .storage
+                    .root_devices
+                    .iter()
+                    .any(|d| d == "/dev/mmcblk0p63"));
+                assert!(cfg
+                    .storage
+                    .data_devices
+                    .iter()
+                    .any(|d| d == "/dev/mmcblk0p66"));
                 for m in &cfg.storage.ro_mounts {
                     assert!(m.options.split(',').any(|o| o == "ro"));
                 }

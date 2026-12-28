@@ -303,8 +303,15 @@ fn setup_configfs_gadget(board: &BoardConfig, stop: &AtomicBool) -> Result<Strin
     let _ = write_attr(&root.join("configs/c.1/MaxPower"), "500");
 
     // Configure RNDIS function (best-effort attributes matching Windows/Linux hosts).
-    let rndis_dir = root.join("functions/rndis.usb0");
-    fs::create_dir_all(&rndis_dir)?;
+    let mut rndis_dir = root.join("functions/rndis.usb0");
+    if let Err(err) = fs::create_dir_all(&rndis_dir) {
+        if board.codename != "lavender" || err.kind() != std::io::ErrorKind::NotFound {
+            return Err(err.into());
+        }
+        // Qualcomm's downstream 4.4 gadget driver registers rndis_bam.
+        rndis_dir = root.join("functions/rndis_bam.rndis");
+        fs::create_dir_all(&rndis_dir)?;
+    }
     let _ = write_attr(&rndis_dir.join("class"), "0xef");
     let _ = write_attr(&rndis_dir.join("subclass"), "0x04");
     let _ = write_attr(&rndis_dir.join("protocol"), "0x01");

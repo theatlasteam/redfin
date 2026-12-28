@@ -559,7 +559,13 @@ fn write_module_manifests(
                 name: "Redfin WPE WebKit Runtime".into(),
                 version: "0.1.0".into(),
                 kind: ModuleKind::Runtime,
-                exec: "/usr/bin/redfin-runtime".into(),
+                exec: if board.codename == "lavender"
+                    && rootfs.join("usr/lib/redfin/freedreno/runtime").is_file()
+                {
+                    "/usr/lib/redfin/freedreno/runtime".into()
+                } else {
+                    "/usr/bin/redfin-runtime".into()
+                },
                 args: Vec::new(),
                 provides: vec!["org.redfin.runtime".into()],
                 requires: vec!["org.redfin.bus".into(), "org.redfin.api".into()],
